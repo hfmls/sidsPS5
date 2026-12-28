@@ -136,6 +136,7 @@ foreach {id text} [list home [tr {Início}] tools [tr {Ferramentas}] ps [tr {A m
 }
 set h .n.home
 title $h.title [tr {Resumo}]
+ttk::label $h.news -textvariable news -wraplength 750
 row $h.a
 button $h.a connect [tr {Ligar à PS5}] Primary.TButton
 button $h.a check [tr {Verificar agora}]
@@ -154,6 +155,7 @@ bind $t.a.filter <KeyRelease> {act filter}
 button $t.a refresh [tr {Verificar agora}]
 button $t.a installZip [tr {Instalar ZIP…}]
 button $t.a favorite [tr {Adicionar aos favoritos}]
+ttk::button $t.ignore -command {act ignore}
 gridlist $t.list [dict create tool [list [tr {Ferramenta}] 230] cat [list [tr {Categoria}] 165] version [list [tr {Última}] 120] state [list [tr {Estado}] 155]]
 bind $t.list.t <<TreeviewSelect>> {describe}
 ttk::label $t.desc -textvariable description -wraplength 760 -justify left
@@ -169,7 +171,12 @@ proc describe {} {
     set ::description ""
     foreach b {install download how notes restore} {.n.tools.b.$b state disabled}
     .n.tools.a.favorite state disabled
+    pack forget .n.tools.ignore
     if {$id eq ""} return
+    if {$::ignoreLabel($id) ne ""} {
+        .n.tools.ignore configure -text $::ignoreLabel($id)
+        pack .n.tools.ignore -anchor w -after .n.tools.desc
+    }
     .n.tools.a.favorite state !disabled
     .n.tools.a.favorite configure -text $::favoriteLabel($id)
     set ::description $::desc($id)
@@ -195,6 +202,8 @@ row $p.a
 button $p.a scan [tr {Ligar}] Primary.TButton
 button $p.a discover [tr {Procurar na rede}]
 button $p.a report [tr {Copiar relatório}]
+ttk::checkbutton $p.a.anon -text [tr {Relatório anónimo}] -variable ::anonymous -command {act preferences}
+pack $p.a.anon -side left
 gridlist $p.list [dict create app [list [tr {App}] 300] id {ID 140} version [list [tr {Versão}] 130]] 3
 
 set f .n.files
@@ -209,12 +218,29 @@ row $f.nav
 ttk::menubutton $f.nav.star -text [tr {Favoritos}] -menu $f.nav.star.m
 menu $f.nav.star.m -tearoff 0
 menu $f.nav.star.m.remove -tearoff 0
+menu $f.nav.star.m.recent -tearoff 0
+ttk::menubutton $f.nav.backup -text [tr {Configurações…}] -menu $f.nav.backup.m
+menu $f.nav.backup.m -tearoff 0
+$f.nav.backup.m add command -label [tr {Guardar configurações…}] -command {act backupConfig}
+$f.nav.backup.m add command -label [tr {Repor configurações…}] -command {act restoreConfig}
 ttk::label $f.nav.path -textvariable folder
-pack $f.nav.star $f.nav.path -side left -padx {0 10}
+pack $f.nav.star $f.nav.backup $f.nav.path -side left -padx {0 10}
+row $f.search
+ttk::label $f.search.label -text [tr {Procurar nesta pasta}]
+ttk::entry $f.search.box -textvariable fileSearch -width 26
+ttk::label $f.search.space -textvariable freeSpace
+pack $f.search.label $f.search.box -side left -padx {0 10}
+pack $f.search.space -side right
+set fileSearch ""
+set freeSpace ""
+bind $f.search.box <KeyRelease> {act fileFilter}
+bind $f.search.box <Escape> {set ::fileSearch ""; act fileFilter}
+bind . <Control-f> {if {[.n select] eq ".n.files"} {focus .n.files.search.box; .n.files.search.box selection range 0 end}}
 proc folderMenu {} {
     set m .n.files.nav.star.m
     $m delete 0 end
     $m.remove delete 0 end
+    $m.recent delete 0 end
     $m add command -label $::toggleFolder -command {act toggleFolder} -state [expr {$::listed ? "normal" : "disabled"}]
     if {[llength $::bookmarks]} {$m add separator}
     set i 0
@@ -228,6 +254,14 @@ proc folderMenu {} {
     if {[$m.remove index end] ne "none"} {
         $m add separator
         $m add cascade -label [tr {Remover dos favoritos}] -menu $m.remove
+    }
+    if {[llength $::recent]} {
+        set i 0
+        foreach name $::recent {
+            $m.recent add command -label $name -command [list chooseFolder recentFolder $i]
+            incr i
+        }
+        $m add cascade -label [tr {Pastas recentes}] -menu $m.recent
     }
 }
 proc chooseFolder {action i} {set ::chosen $i; act $action}
@@ -279,6 +313,10 @@ pack $d.language.l $d.language.c -side left
 $d.language.c current $language
 field $d.fw [tr {Firmware da PS5}] fw
 field $d.hours [tr {Horas entre verificações}] hours
+row $d.options
+ttk::checkbutton $d.options.offline -text [tr {Modo offline}] -variable ::offline -command {act preferences}
+ttk::checkbutton $d.options.notify -text [tr {Avisar no fim das transferências com a app minimizada}] -variable ::notify -command {act preferences}
+pack $d.options.offline $d.options.notify -side left -padx {0 16}
 row $d.update
 ttk::checkbutton $d.update.auto -text [tr {Atualizar o sidsPS5 automaticamente}] -variable ::autoApp -command {act autoApp}
 pack $d.update.auto -side left -padx {0 18}
@@ -289,9 +327,13 @@ field $d.token [tr {Token do GitHub}] token *
 row $d.a
 button $d.a save [tr {Guardar}] Primary.TButton
 button $d.a cleanup [tr {Limpar downloads antigos…}]
+button $d.a news [tr {Novidades desta versão}]
+row $d.b
+button $d.b exportPrefs [tr {Exportar preferências…}]
+button $d.b importPrefs [tr {Importar preferências…}]
 ttk::label $d.path -textvariable location -wraplength 740
-pack $d.path -anchor w -pady 20
+pack $d.path -anchor w -pady 6
 set search ""
 set uri ""
 wm protocol . WM_DELETE_WINDOW {act quit}
-bind .n <<NotebookTabChanged>> {if {[.n select] eq ".n.files" && !$::listed} {act reload}}
+bind .n <<NotebookTabChanged>> {if {[.n select] eq ".n.files" && !$::listed && !$::offline} {act reload}}

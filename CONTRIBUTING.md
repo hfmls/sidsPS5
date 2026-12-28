@@ -6,7 +6,7 @@ Ideas, bug reports and pull requests are welcome, in English or Portuguese. They
 
 Open an [issue](https://github.com/hfmls/sidsPS5/issues) and say what you did, what you expected and what happened. Please include the version of sidsPS5, the PS5 firmware and the FTP server you use (nexHEN, etaHEN or ftpsrv).
 
-**Settings > Copy report** gives you a summary to paste. It includes the console's local IP address, the apps installed on it and the catalog tools found on your PC, so remove what you do not want to make public.
+Use **Copy report** in **Settings** on Windows or **My PS5** on Linux. Keep **Anonymous report** enabled to leave out the console's IP address, paths, other installed apps and PC tools. Review the text before posting.
 
 ## Sending a change
 

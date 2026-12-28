@@ -29,6 +29,7 @@ namespace SidsPS5.Views
         bool _loading;
         Button _sort;
         bool _descending;
+        List<Row> _all;
 
         public FilesView(Shell shell)
         {
@@ -40,7 +41,7 @@ namespace SidsPS5.Views
             ShowSort();
         }
 
-        bool Connected => !_shell.Session.Demo && !string.IsNullOrWhiteSpace(_shell.Session.Host);
+        bool Connected => !_shell.Session.Store.Config.OfflineMode && !_shell.Session.Demo && !string.IsNullOrWhiteSpace(_shell.Session.Host);
         bool CanSend => Connected && _folder != null && _folder != "/";
         List<Row> Rows => (List<Row>)Files.ItemsSource;
         /// <summary>As linhas escolhidas, pela ordem em que estão no ecrã.</summary>
@@ -53,8 +54,13 @@ namespace SidsPS5.Views
             Offer.Visibility = Connected ? Visibility.Collapsed : Visibility.Visible;
             OfferText.Text = demo ? T("Na demonstração não há ficheiros para ver.") : T("Liga a tua PS5 para veres o que lá está, descarregares e enviares ficheiros.");
             OfferButton.Content = demo ? T("Sair da demonstração") : T("Ligar à PS5");
+            if (_shell.Session.Store.Config.OfflineMode)
+            {
+                OfferText.Text = T("Desliga o modo offline nas Definições para usar a rede.");
+                OfferButton.Content = T("Definições");
+            }
             // A listagem de uma consola nunca pode servir para enviar ficheiros para outra.
-            if (_host != null && _host != _shell.Session.Host) Forget();
+            if (_host != null && (!Connected || _host != _shell.Session.Host)) Forget();
             if (Connected && _host == null && !_shell.Offline) _ = Browse(StartFolder);
         }
 
@@ -69,6 +75,8 @@ namespace SidsPS5.Views
             _loading = false;
             _host = _folder = null;
             _moving = null;
+            _all = null;
+            Space.Text = FileSearch.Text = "";
             Files.ItemsSource = null;
             ErrorBar.Visibility = Visibility.Collapsed;
             ShowFolderState();
@@ -87,12 +95,29 @@ namespace SidsPS5.Views
             ShowFolderState();
             List<RemoteItem> items = null;
             Exception error = null;
-            try { items = await Task.Run(() => { using (var ftp = Connect(host)) return ftp.List(path); }); }
+            string free = "";
+            try
+            {
+                items = await Task.Run(() =>
+                {
+                    using (var ftp = Connect(host))
+                    {
+                        var result = ftp.List(path);
+                        free = Session.FreeSpace(ftp, path);
+                        return result;
+                    }
+                });
+            }
             catch (Exception e) { error = e; }
             if (request != _request) return;
 
             _loading = false;
-            if (error == null) ShowItems(path, items, moveFocus, select);
+            if (error == null)
+            {
+                Space.Text = free;
+                _shell.Session.RememberFolder(path);
+                ShowItems(path, items, moveFocus, select);
+            }
             else ShowError(error);
             ShowFolderState();
         }
@@ -122,7 +147,10 @@ namespace SidsPS5.Views
             var selected = select != null ? new[] { select } : reloaded ? Selected.Select(r => r.Name).ToArray() : new[] { ChildTowards(path, _folder) };
 
             _folder = path;
-            ShowRows(items.Select(i => new Row(i, path)), selected);
+            _all = null;
+            if (!reloaded) FileSearch.Text = "";
+            _all = items.Select(i => new Row(i, path)).ToList();
+            ShowRows(_all, selected);
             scroller?.ScrollToVerticalOffset(offset);
             Files.UpdateLayout();
             if ((!reloaded || select != null) && Files.SelectedItem != null) Files.ScrollIntoView(Files.SelectedItem);
@@ -131,11 +159,19 @@ namespace SidsPS5.Views
 
         void ShowRows(IEnumerable<Row> rows, IEnumerable<string> selected)
         {
-            var list = rows.ToList();
+            var filter = FileSearch.Text.Trim();
+            var list = rows.Where(r => r.Name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
             list.Sort(Compare);
             var names = new HashSet<string>(selected);
             Files.ItemsSource = list;
             Files.Choose(list.Where(r => names.Contains(r.Name)));
+        }
+
+        void OnSearch(object sender, TextChangedEventArgs e)
+        {
+            if (_all == null) return;
+            ShowRows(_all, Selected.Select(r => r.Name).ToList());
+            ShowFolderState();
         }
 
         /// <summary>index: a linha onde ficar se não houver nada escolhido, como depois de apagar; -1 deixa a seta escolher a primeira.</summary>
@@ -156,6 +192,7 @@ namespace SidsPS5.Views
             Crumbs.ItemsSource = Crumb.For(_folder);
             FolderStar.Content = _shell.Session.FolderFavorites.Contains(_folder) ? "\uE735" : "\uE734";
             SendBox.IsEnabled = CanSend;
+            BackupMenu.IsEnabled = CanSend && _shell.Idle && !_loading;
             SendBox.ToolTip = CanSend ? null : T("Abre primeiro uma pasta");
             var rows = Rows;
             Files.Opacity = _loading ? 0.5 : 1;
@@ -164,6 +201,7 @@ namespace SidsPS5.Views
             Columns.Visibility = rows?.Count > 0 ? Visibility.Visible : Visibility.Hidden;
             Empty.Visibility = rows?.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             Empty.Text = T("Esta pasta está vazia.") + (CanSend ? "\n" + T("Podes arrastar ficheiros e pastas para aqui.") : "");
+            if (_all?.Count > 0 && rows?.Count == 0) Empty.Text = Summary.Text = T("Sem resultados.");
             ShowSelection();
         }
 
@@ -208,6 +246,14 @@ namespace SidsPS5.Views
                 remove.Items.Add(forget);
             }
             if (remove.HasItems) { menu.Items.Add(new Separator()); menu.Items.Add(remove); }
+            var recent = new MenuItem { Header = T("Pastas recentes") };
+            foreach (var path in session.RecentFolders)
+            {
+                var open = new MenuItem { Header = new TextBlock { Text = path }, IsChecked = path == current };
+                open.Click += async (_, __) => { if (host == session.Host) await Browse(path, true); };
+                recent.Items.Add(open);
+            }
+            if (recent.HasItems) menu.Items.Add(recent);
             menu.IsOpen = true;
         }
 
@@ -221,6 +267,7 @@ namespace SidsPS5.Views
 
         void OnConnect(object sender, RoutedEventArgs e)
         {
+            if (_shell.Session.Store.Config.OfflineMode) { _shell.Go(Page.Settings); return; }
             if (!_shell.Session.Demo) { _shell.Go(Page.Ps5); return; }
             _shell.Session.StopDemo();
             _shell.RefreshView();
@@ -329,6 +376,9 @@ namespace SidsPS5.Views
             if (!Connected || !IsVisible || !IsEnabled) return;
             var inList = Files.IsKeyboardFocusWithin;
             var ctrl = Keyboard.Modifiers == ModifierKeys.Control;
+            if (ctrl && e.Key == Key.F) { FileSearch.Focus(); FileSearch.SelectAll(); e.Handled = true; return; }
+            if (FileSearch.IsKeyboardFocusWithin && e.Key == Key.Escape) { FileSearch.Clear(); Files.Focus(); e.Handled = true; return; }
+            if (FileSearch.IsKeyboardFocusWithin && e.Key != Key.F5) return;
             var free = _shell.Idle && _moving == null;
             var rows = Selected;
             Func<Task> action =

@@ -121,6 +121,7 @@
                                 <Button x:Name="RestoreZip" Content="{local:T 'Repor ZIP anterior'}" Margin="0,0,10,8" Click="OnRestoreZip"
                                         IsEnabled="{Binding Idle, RelativeSource={RelativeSource AncestorType=local:Shell}}" />
                                 <Button Content="{local:T 'Site do projeto'}" Margin="0,0,0,8" Click="OnOpenSite" ToolTip="{Binding Site}" />
+                                <Button x:Name="IgnoreVersion" Style="{StaticResource Link}" Margin="6,0,0,8" Click="OnIgnoreVersion" />
                             </WrapPanel>
 
                             <ItemsControl ItemsSource="{Binding Facts}" ItemTemplate="{StaticResource FactRow}" Grid.IsSharedSizeScope="True" Focusable="False" Margin="0,24,0,0" />

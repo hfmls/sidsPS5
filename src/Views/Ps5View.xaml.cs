@@ -172,6 +172,7 @@ namespace SidsPS5.Views
 
         async void OnDiscover(object sender, RoutedEventArgs e)
         {
+            if (_shell.Session.Store.Config.OfflineMode) { _shell.Go(Page.Settings); return; }
             var typed = Ip.Text;
             List<FoundConsole> found = null;
             FormProblem.Text = "";

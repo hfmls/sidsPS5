@@ -31,7 +31,9 @@ Sem consola à mão, carrega em **Ver com dados de exemplo**. Nesse modo nada é
 
 **Tens a 0.0.3 ou uma versão anterior?** Fecha a app e substitui o executável uma vez. Mantém a pasta de dados. Em Linux, extrai primeiro o arquivo.
 
-A partir da 0.0.4, o sidsPS5 procura a última versão estável no GitHub ao abrir, por defeito de seis em seis horas. Descarrega o ficheiro para o teu sistema e confirma o tamanho e o SHA-256 indicados pelo GitHub. Guarda a app numa pasta com permissão de escrita. No Windows, fica uma cópia da versão anterior com o sufixo `.sids.old`. Em Linux, a troca do executável acontece ao fechar a app. A versão nova fica ativa na abertura seguinte, sem interromper transferências.
+As atualizações automáticas estão disponíveis desde a 0.0.4. A partir da 0.0.6, o sidsPS5 procura a última versão estável no GitHub ao abrir e enquanto está aberto, quando passa o intervalo definido (seis horas por defeito). Se a rede falhar, tenta novamente ao fim de 5 minutos, depois de 15 minutos e a seguir de hora a hora. Em Definições podes ver a última verificação bem-sucedida, o progresso do download ou a próxima tentativa.
+
+O sidsPS5 descarrega o ficheiro para o teu sistema e confirma o tamanho e o SHA-256 indicados pelo GitHub. Guarda a app numa pasta com permissão de escrita. No Windows, fica uma cópia da versão anterior com o sufixo `.sids.old`. Em Linux, a troca do executável acontece ao fechar a app. A versão nova fica ativa na abertura seguinte, sem interromper transferências. Nessa altura aparece um resumo das novidades.
 
 Em **Definições**, podes mudar o intervalo, desligar **Atualizar o sidsPS5 automaticamente** ou escolher **Atualizar agora**. Atualizar a app no computador deixa a consola intacta.
 
@@ -41,6 +43,16 @@ Em **Definições**, podes mudar o intervalo, desligar **Atualizar o sidsPS5 aut
 - **Ficheiros** — Abre uma pasta e usa a estrela ou o menu **Favoritos** para a guardar ou saltar para outra. Cada IP de consola tem os seus atalhos.
 - **Início → O que mudou** — Compara duas análises completas seguidas da mesma consola. Vê o que apareceu ou deixou de aparecer, mudanças de versão e alterações no tamanho dos payloads. Desligar um disco pode fazer desaparecer itens da análise.
 - **Definições → Limpar downloads antigos…** — Revê os nomes dos ficheiros e o espaço a recuperar antes de confirmares. A limpeza só remove versões antigas que o sidsPS5 registou neste computador. Mantém as versões atuais, as cópias de segurança em ZIP e todos os ficheiros da consola.
+
+## Atalhos para o dia a dia
+
+- **Ferramentas → Ignorar esta versão** retira uma atualização dos avisos e das atualizações em conjunto. A versão seguinte volta a aparecer automaticamente.
+- Em **Ficheiros**, usa Ctrl+F para pesquisar na pasta aberta e o menu de favoritos para voltar às cinco últimas pastas de cada consola. O espaço livre aparece quando o servidor FTP o indica.
+- **Ficheiros → Configurações…** guarda os ficheiros de configuração da pasta aberta num ZIP no computador. Abre a mesma pasta para repor e revê a lista antes de substituir ficheiros. Guarda o ZIP em segurança porque pode conter dados privados.
+- **Definições → Modo offline** permite consultar o catálogo e a última análise sem procurar atualizações ou contactar a consola. Também podes ativar avisos de fim de transferência com a app minimizada. Em Linux, a app usa `notify-send` quando disponível.
+- **Exportar preferências…** guarda definições, favoritos, versões ignoradas e perfis com nome, incluindo IPs. Exclui as credenciais FTP e o token do GitHub. A importação mantém os perfis existentes com o mesmo nome.
+
+A cópia abrange ficheiros INI, CFG, CONF, JSON, TOML, XML, YAML, YML e properties diretamente na pasta de uma app em `/data`, `/user/data` ou num disco externo. Exclui ficheiros ocultos, metadados da app e subpastas. Os limites são 100 ficheiros, 2 MiB por ficheiro e 16 MiB no total.
 
 ## Instalar um ZIP de homebrew
 
@@ -82,6 +94,8 @@ Em **A minha PS5 → Guardar perfil…**, dá um nome à ligação. Escolhe um p
 As definições, perfis, histórico, última análise e ficheiros descarregados ficam no teu PC. No Windows, ficam na pasta `userdata` ao lado do `.exe` ou em `%LOCALAPPDATA%\sidsPS5` se essa pasta for só de leitura. No Linux, ficam em `$XDG_DATA_HOME/sidsPS5`, normalmente `~/.local/share/sidsPS5`.
 
 A palavra-passe do FTP e o token do GitHub (opcional) ficam lá guardados sem cifra.
+
+Os relatórios são anónimos por defeito. Mostram versões numéricas e o estado das ferramentas do catálogo. Se desligares **Relatório anónimo**, aparecem o IP local, outras apps instaladas e ferramentas do PC. Revê o texto antes de o partilhares.
 
 A app só contacta a tua PS5, o GitHub e o PKG-Zone, de onde vêm as versões e os downloads. **Procurar na rede** experimenta também os outros aparelhos da tua rede local, para encontrar a PS5.
 

@@ -31,6 +31,10 @@ namespace SidsPS5.Core
         readonly object _swap = new object();
         Action _onExit;
         int _checking;
+        int _failures;
+        long _retryTicks;
+        public bool Checking => Volatile.Read(ref _checking) != 0;
+        internal DateTime RetryAt => new DateTime(Interlocked.Read(ref _retryTicks), DateTimeKind.Utc);
         volatile bool _closing;
         public string Installed { get; private set; }
         public string Message { get; private set; }
@@ -45,6 +49,7 @@ namespace SidsPS5.Core
         }
 
         public static Version Current => typeof(AppUpdates).Assembly.GetName().Version;
+        public static string News => T("Agora podes guardar configurações, ver o espaço livre, pesquisar ficheiros e ignorar versões. Nas Definições encontras o modo offline, os relatórios anónimos e a migração de preferências.");
 
         internal static string FileName
         {
@@ -63,9 +68,35 @@ namespace SidsPS5.Core
             }
         }
 
-        public bool Due(Store store) => store.Config.AutoUpdateApp && Installed == null &&
-            (!DateTimeOffset.TryParse(store.Releases.AppCheckedAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time)
-            || time > DateTimeOffset.UtcNow || (DateTimeOffset.UtcNow - time).TotalHours >= Math.Max(1, store.Config.CheckHours));
+        public bool Due(Store store) => Due(store, DateTimeOffset.UtcNow);
+
+        internal bool Due(Store store, DateTimeOffset now)
+        {
+            if (_closing || store.Config.OfflineMode || !store.Config.AutoUpdateApp || Installed != null) return false;
+            var retry = RetryAt;
+            if (retry != DateTime.MinValue) return retry <= now.UtcDateTime || retry > now.UtcDateTime.AddHours(1);
+            return !DateTimeOffset.TryParse(store.Releases.AppCheckedAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time)
+                || time > now || (now - time).TotalHours >= Math.Max(1, store.Config.CheckHours);
+        }
+
+        internal void RetryLater(bool network)
+        {
+            var minutes = network ? new[] { 5, 15, 60 }[Math.Min(_failures++, 2)] : 60;
+            Interlocked.Exchange(ref _retryTicks, DateTime.UtcNow.AddMinutes(minutes).Ticks);
+        }
+
+        public string Status(Store store)
+        {
+            if (Installed != null) return T("O sidsPS5 {0} fica ativo quando voltares a abrir a app.", Installed);
+            if (store.Config.OfflineMode) return T("Modo offline");
+            if (Checking) return Message ?? T("A verificar…");
+            var message = Message ?? T("As novas versões do GitHub ficam ativas na abertura seguinte.");
+            if (DateTimeOffset.TryParse(store.Releases.AppCheckedAt, out var time))
+                message += " " + T("Última verificação do sidsPS5 em {0:g}.", time.LocalDateTime);
+            if (store.Config.AutoUpdateApp && RetryAt > DateTime.UtcNow)
+                message += " " + T("Nova tentativa às {0:t}.", RetryAt.ToLocalTime());
+            return message;
+        }
 
         /// <summary>Esperar pela escrita no disco, sem ficar à espera da rede.</summary>
         public void Stop()
@@ -85,10 +116,11 @@ namespace SidsPS5.Core
             try
             {
                 if (automatic && !Due(store) || Installed != null || _closing) return;
+                store.Config.RequireOnline();
                 Message = T("A verificar…");
                 report(0, Message);
                 var package = Parse(Http.GetText(Api, "application/vnd.github+json", allowRedirect: false), Current, FileName);
-                if (_closing || automatic && !store.Config.AutoUpdateApp) throw new OperationCanceledException();
+                if (_closing || store.Config.OfflineMode || automatic && !store.Config.AutoUpdateApp) throw new OperationCanceledException();
                 if (package == null) Message = T("O sidsPS5 está atualizado.");
                 else
                 {
@@ -101,20 +133,24 @@ namespace SidsPS5.Core
                         File.Delete(path);
 #endif
                         var progress = T("A descarregar {0}…", "sidsPS5 " + package.Version);
+                        int lastPercent = -1;
                         Http.DownloadTo(package.Url, temp, (n, _) =>
                         {
                             if (n > package.Size) throw Invalid();
-                            if (_closing || automatic && !store.Config.AutoUpdateApp) throw new OperationCanceledException();
+                            if (_closing || store.Config.OfflineMode || automatic && !store.Config.AutoUpdateApp) throw new OperationCanceledException();
+                            var percent = (int)(100 * n / package.Size);
+                            if (percent != lastPercent) { lastPercent = percent; Message = progress + " " + percent + "%"; }
                             report((int)(90 * n / package.Size), progress);
                         });
-                        report(92, T("A verificar…"));
+                        Message = T("A verificar…");
+                        report(92, Message);
                         lock (_swap)
                         {
                             if (_closing) throw new OperationCanceledException();
                             Prepare(package, temp, target, candidate =>
                             {
                                 report(99, T("A verificar…"));
-                                if (_closing || automatic && !store.Config.AutoUpdateApp) throw new OperationCanceledException();
+                                if (_closing || store.Config.OfflineMode || automatic && !store.Config.AutoUpdateApp) throw new OperationCanceledException();
                                 if (Target() != target) throw Invalid();
 #if NETFRAMEWORK
                                 Replace(candidate, target);
@@ -127,12 +163,15 @@ namespace SidsPS5.Core
                         }
                     }
                 }
+                _failures = 0;
+                Interlocked.Exchange(ref _retryTicks, 0);
                 lock (_swap)
                     if (!_closing) store.UpdateReleases(cache => cache.AppCheckedAt = Store.Now());
             }
             catch (OperationCanceledException) { Message = T("Cancelado."); if (!automatic) throw; }
             catch (Exception e)
             {
+                if (!store.Config.OfflineMode) RetryLater(Http.IsNetworkError(e));
                 Message = e is Ps5Exception ? e.Message : T("Não consegui atualizar o sidsPS5. Tenta novamente ou descarrega a versão do GitHub.");
                 if (!automatic) throw new Ps5Exception(Message, e);
             }

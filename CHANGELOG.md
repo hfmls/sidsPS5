@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.6 (2026-12-28)
+
+- Check for stable desktop updates while the app stays open. Retry after network failures and show the last check, next retry, download progress and version ready for the next launch.
+- Show a short summary after upgrading. Skip a single tool release and get reminders again when the next version arrives.
+- Search the current folder, revisit five recent folders per console and see free space when supported by FTP.
+- Back up configuration files in the open folder and verify the ZIP and destination before restoring.
+- Browse the catalog and last scan offline. Get desktop notifications when transfers finish while minimized.
+- Use anonymous reports by default. Export and merge preferences, favorites and named profiles without FTP credentials or GitHub tokens.
+
 ## 0.0.5 (2026-12-28)
 
 - Pin favorite tools at the top of the catalog and save folder shortcuts for each console IP.

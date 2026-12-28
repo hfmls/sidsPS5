@@ -17,6 +17,8 @@ namespace SidsPS5.Linux
         {
             var folders = _session.FolderFavorites;
             Set("bookmarks", "");
+            Set("recent", "");
+            foreach (var path in _session.RecentFolders) { Set("item", path); Eval("lappend recent $item"); }
             foreach (var path in folders) { Set("item", path); Eval("lappend bookmarks $item"); }
             Set("toggleFolder", folders.Contains(Get("folder")) ? T("Remover dos favoritos") : T("Adicionar aos favoritos"));
             Eval("folderMenu");
@@ -29,6 +31,8 @@ namespace SidsPS5.Linux
             Clear(FileList);
             Set("folder", "/data");
             Set("listed", "0");
+            Set("fileSearch", "");
+            Set("freeSpace", "");
             Set("moving", "");
             FolderMenu();
             Eval("fileActions");
@@ -37,16 +41,27 @@ namespace SidsPS5.Linux
         void Browse(string folder)
         {
             List<RemoteItem> files = null;
-            Work(r => { using var ftp = _session.OpenFtp(); files = ftp.List(folder); });
+            string free = "";
+            Work(r => { using var ftp = _session.OpenFtp(); files = ftp.List(folder); free = Session.FreeSpace(ftp, folder); });
+            Set("freeSpace", free);
+            if (folder != Get("folder")) Set("fileSearch", "");
+            _session.RememberFolder(folder);
             _fileHost = _session.Host;
             _files = files;
             Set("listed", "1");
             Set("folder", folder);
             FolderMenu();
+            FilterFiles();
+        }
+
+        void FilterFiles()
+        {
+            var search = Get("fileSearch").Trim();
             Clear(FileList);
-            for (int i = 0; i < files.Count; i++)
+            for (int i = 0; i < _files.Count; i++)
             {
-                var f = files[i];
+                var f = _files[i];
+                if (!f.Name.Contains(search, StringComparison.OrdinalIgnoreCase)) continue;
                 var ext = f.IsFolder ? "" : Path.GetExtension(f.Name).ToLowerInvariant();
                 _ui.Set("verbFile", ext == ".elf" ? T("Correr na PS5…") : ext is ".zip" or ".pkg" ? T("Instalar na PS5…") : "", i.ToString());
                 Add(FileList, i.ToString(), f.Name + (f.IsFolder ? "/" : ""), f.IsFolder ? "" : $"{f.Size:N0} B");
@@ -60,6 +75,14 @@ namespace SidsPS5.Linux
             var folder = Get("folder");
             switch (action)
             {
+                case "recentFolder":
+                    if (int.TryParse(Get("chosen"), out var iRecent) && _session.RecentFolders.ElementAtOrDefault(iRecent) is string recent)
+                        Browse(recent);
+                    return;
+                case "backupConfig": case "restoreConfig":
+                    if (_fileHost != _session.Host) throw new Ps5Exception(T("Abre primeiro uma pasta"));
+                    BackupSettings(folder, action == "restoreConfig");
+                    return;
                 case "toggleFolder":
                     if (_fileHost == _session.Host) { _session.ToggleFolder(folder); FolderMenu(); }
                     return;
@@ -166,6 +189,30 @@ namespace SidsPS5.Linux
         static string Warning(string path) => RemotePath.IsSystem(path) ? "\n\n" +
             T("Atenção: isto mexe numa pasta do sistema da PS5. Pode estragar jogos e dados guardados, ou impedir a consola de arrancar.") : "";
 
+        void BackupSettings(string folder, bool restore)
+        {
+            if (!ConfigBackup.Allowed(folder))
+                throw new Ps5Exception(T("Abre a pasta de configurações da app em /data, /user/data ou num disco externo."));
+            ConfigBackup copy = null;
+            if (restore)
+            {
+                var open = Eval("tk_getOpenFile -filetypes {{{ZIP} {.zip .ZIP}}}");
+                if (open == "") return;
+                Work(r => copy = ConfigBackup.Open(open, folder));
+                if (!Confirm(T("Repor configurações…"), copy.RestorePrompt(_session.Host), T("Repor"))) return;
+                Work(r => { using var ftp = _session.OpenFtp(); copy.Restore(ftp, r); }, true);
+                Browse(folder);
+                Show(T("Configurações repostas."));
+                return;
+            }
+            Work(r => { using var ftp = _session.OpenFtp(); copy = ConfigBackup.Capture(ftp, folder, r); });
+            if (!Confirm(T("Guardar configurações…"), T("A cópia pode conter dados privados. Guarda-a num local seguro.") + "\n\n" + copy.Summary, T("Guardar"))) return;
+            var save = Eval("tk_getSaveFile -defaultextension .zip -initialfile sidsPS5-settings.zip");
+            if (save == "") return;
+            Work(r => copy.Save(save), true);
+            Show(T("Guardado."));
+        }
+
         static void RequireName(string name)
         {
             if (RemotePath.NameProblem(name) is string problem) throw new Ps5Exception(problem);
@@ -213,7 +260,7 @@ namespace SidsPS5.Linux
                 void Progress(int i, long done) => r(Percent(done, total), i < plan.Files.Count ? plan.Files[i].Remote : folder);
                 if (upload) { RemoteFiles.Upload(ftp, plan, Progress); _session.RescanAfterChange(r); }
                 else RemoteFiles.Download(ftp, plan, Progress);
-            });
+            }, true);
         }
     }
 }

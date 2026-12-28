@@ -24,8 +24,8 @@ namespace SidsPS5.Core
 
         /// <summary>O essencial na PS5: nexHEN, kstuff, elfldr…</summary>
         public IEnumerable<ToolState> Essentials => Tools.Where(t => t.Tool.IsCore);
-        public IEnumerable<ToolState> Outdated => Tools.Where(t => t.Status == ToolStatus.Outdated && !t.Sent);
-        public IEnumerable<ToolState> New => Tools.Where(t => t.IsNew);
+        public IEnumerable<ToolState> Outdated => Tools.Where(t => t.Status == ToolStatus.Outdated && !t.Sent && !t.Ignored);
+        public IEnumerable<ToolState> New => Tools.Where(t => t.IsNew && !t.Ignored);
         public IEnumerable<ToolState> MissingEssentials => Scan == null ? Enumerable.Empty<ToolState>() : Essentials.Where(t => !t.Installed && !t.Sent);
 
         public ToolState Find(string id) => Tools.FirstOrDefault(t => t.Tool.Id == id);

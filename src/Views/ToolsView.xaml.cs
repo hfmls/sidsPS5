@@ -99,7 +99,7 @@ namespace SidsPS5.Views
         }
 
         bool Matches(ToolRow row, string[] words) =>
-            (ShowOutdated.IsChecked != true || row.State.Status == ToolStatus.Outdated && !row.State.Sent)
+            (ShowOutdated.IsChecked != true || row.State.Status == ToolStatus.Outdated && !row.State.Sent && !row.State.Ignored)
             && (ShowInstalled.IsChecked != true || row.State.Installed)
             && (CategoryBox.SelectedItem == _anyCategory || ((Category)CategoryBox.SelectedItem).Id == row.State.Tool.Category)
             && words.All(row.Contains);
@@ -148,6 +148,8 @@ namespace SidsPS5.Views
 
         void ShowDetail(ToolRow row)
         {
+            IgnoreVersion.Visibility = row.State.Status == ToolStatus.Outdated && row.State.Latest?.Available == true ? Visibility.Visible : Visibility.Collapsed;
+            IgnoreVersion.Content = row.State.Ignored ? T("Voltar a avisar") : T("Ignorar esta versão");
             RestoreZip.Visibility = Downloads.PreviousZip(_shell.Session.Store, row.State.Tool) == null ? Visibility.Collapsed : Visibility.Visible;
             Detail.DataContext = new ToolDetail(row, _shell.Session.Host);
             if (row == _shown && row.State.Latest == _filesOf) return;
@@ -206,9 +208,21 @@ namespace SidsPS5.Views
 
         static Asset FileOf(object button) => ((ToolFile)((FrameworkElement)button).DataContext).Asset;
 
-        void OnOpenSite(object sender, RoutedEventArgs e) => Ui.OpenExternal(((ToolDetail)Detail.DataContext).Site);
+        void OnIgnoreVersion(object sender, RoutedEventArgs e)
+        {
+            try { _shell.Session.ToggleIgnored(_shown.State); Refresh(); ApplyFilter(); }
+            catch (Ps5Exception error) { _shell.Toast(error.Message, Tone.Bad); }
+        }
 
-        void OnOpenRelease(object sender, RoutedEventArgs e) => Ui.OpenExternal(((ToolDetail)Detail.DataContext).ReleaseUrl);
+        void OpenLink(string url)
+        {
+            if (_shell.Session.Store.Config.OfflineMode) _shell.Toast(T("Desliga o modo offline nas Definições para usar a rede."), Tone.Warn);
+            else Ui.OpenExternal(url);
+        }
+
+        void OnOpenSite(object sender, RoutedEventArgs e) => OpenLink(((ToolDetail)Detail.DataContext).Site);
+
+        void OnOpenRelease(object sender, RoutedEventArgs e) => OpenLink(((ToolDetail)Detail.DataContext).ReleaseUrl);
     }
 
     /// <summary>Uma linha da lista. O objeto mantém-se entre atualizações para a seleção não se perder.</summary>

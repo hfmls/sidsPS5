@@ -43,6 +43,7 @@ namespace SidsPS5.Views
                 : essentials.All(e => e.Tone == Tone.Ok) ? T("Está tudo em dia") : T("Nada a tratar");
             ShowTimes();
             MainAction.Content = o.Scan == null ? T("Ligar à PS5") : T("Verificar agora");
+            if (_shell.Session.Store.Config.OfflineMode) MainAction.Content = T("Modo offline");
             TryDemo.Visibility = o.Scan == null ? Visibility.Visible : Visibility.Collapsed;
             Changes.Visibility = o.Scan?.Changes == null ? Visibility.Collapsed : Visibility.Visible;
             Changes.Content = T("O que mudou ({0})", o.Scan?.Changes?.Count ?? 0);
@@ -77,7 +78,8 @@ namespace SidsPS5.Views
 
         async void OnMainAction(object sender, RoutedEventArgs e)
         {
-            if (_shell.Session.Overview.Scan == null) _shell.Go(Page.Ps5);
+            if (_shell.Session.Store.Config.OfflineMode) _shell.Go(Page.Settings);
+            else if (_shell.Session.Overview.Scan == null) _shell.Go(Page.Ps5);
             else await Actions.UpdateEverything(_shell);
         }
 
@@ -89,7 +91,7 @@ namespace SidsPS5.Views
             string result = null;
             if (!await _shell.Run(T("A verificar…"), report => queue = UpdateQueue.Prepare(_shell.Session, report))) return;
             if (!await _shell.Confirm(queue.Title, queue.Summary, T("Atualizar"))) return;
-            if (await _shell.Run(T("Atualizar"), report => result = queue.Run(_shell.Session, report)))
+            if (await _shell.Run(T("Atualizar"), report => result = queue.Run(_shell.Session, report), transfer: true))
                 await _shell.Show(T("Atualizações"), result, T("Fechar"));
         }
 

@@ -29,6 +29,7 @@ namespace SidsPS5.Core
 
         internal static int CheckAll(Catalog catalog, Store store, bool force, Report report, Func<Tool, Release> fetch)
         {
+            store.Config.RequireOnline();
             var due = catalog.Tools.GroupBy(t => t.ReleaseKey).Select(g => g.First())
                 .Where(t => force || !IsFresh(t, store.Release(t), store.Config.CheckHours)).ToList();
             if (due.Count == 0) return 0;
@@ -37,6 +38,7 @@ namespace SidsPS5.Core
             string givingUp = null;
             Parallel.ForEach(due, new ParallelOptions { MaxDegreeOfParallelism = MaxParallel }, tool =>
             {
+                if (store.Config.OfflineMode) return;
                 string reason;
                 lock (results) reason = givingUp;
                 var result = reason == null ? TryFetch(fetch, tool) : new Release { Error = reason };
@@ -49,6 +51,7 @@ namespace SidsPS5.Core
                 }
             });
 
+            if (store.Config.OfflineMode) return 0;
             var errors = results.Values.Where(r => r.Error != null).Select(r => r.Error).ToList();
             // Se mais de metade falhou, volta a tentar em breve em vez de esperar pela próxima verificação.
             var answered = errors.Count * 2 <= results.Count;

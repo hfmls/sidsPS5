@@ -132,6 +132,14 @@ namespace SidsPS5.Core
 
     class Config : ConsoleProfile
     {
+        public bool OfflineMode { get; set; }
+        public bool NotifyTransfers { get; set; } = true;
+        public bool AnonymousReport { get; set; } = true;
+        public Dictionary<string, string> IgnoredVersions { get; set; } = new Dictionary<string, string>();
+        public void RequireOnline()
+        {
+            if (OfflineMode) throw new Ps5Exception(Lang.T("Desliga o modo offline nas Definições para usar a rede."));
+        }
         public List<string> FavoriteTools { get; set; } = new List<string>();
         public Dictionary<string, List<string>> FavoriteFolders { get; set; } = new Dictionary<string, List<string>>();
         public List<ConsoleProfile> Profiles { get; set; } = new List<ConsoleProfile>();
@@ -144,6 +152,8 @@ namespace SidsPS5.Core
 
     class State
     {
+        public string AppVersion { get; set; }
+        public Dictionary<string, List<string>> RecentFolders { get; set; } = new Dictionary<string, List<string>>();
         public Dictionary<string, string> SeenVersions { get; set; } = new Dictionary<string, string>();
         public Dictionary<string, PcProgram> PcMatches { get; set; } = new Dictionary<string, PcProgram>();
         public List<HistoryEntry> SendHistory { get; set; } = new List<HistoryEntry>();

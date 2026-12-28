@@ -32,6 +32,7 @@ namespace SidsPS5.Core
         public bool Covered { get; set; }
         /// <summary>Saiu uma release depois da última que o utilizador viu.</summary>
         public bool IsNew { get; set; }
+        public bool Ignored { get; set; }
         /// <summary>Ficheiro desta versão já descarregado no PC.</summary>
         public string ReadyFile { get; set; }
         /// <summary>Payload enviado desde a última análise: corre em memória, onde a análise pode não o ver.</summary>
@@ -54,6 +55,7 @@ namespace SidsPS5.Core
         {
             if (t.Covered) return T("Incluído no nexHEN");
             if (t.Sent) return T("Enviado");
+            if (t.Ignored) return T("Versão ignorada");
             switch (t.Status)
             {
                 case ToolStatus.Current: return T("Atualizado");

@@ -29,6 +29,7 @@ namespace SidsPS5.Core
         {
             var ready = Find(store, tool, release, asset);
             if (ready != null) return ready;
+            store.Config.RequireOnline();
             var path = PathFor(store, tool, asset);
             var folder = Path.GetDirectoryName(path);
             try
@@ -111,7 +112,7 @@ namespace SidsPS5.Core
         internal static string VersionsFile(string folder) => Path.Combine(folder, ".versions.json");
 
         /// <summary>Uma tag sem número («latest», «preview») é reutilizada em cada publicação: só a data as distingue.</summary>
-        static string VersionOf(Release release) =>
+        internal static string VersionOf(Release release) =>
             release.Tag.Any(char.IsDigit) ? release.Tag : $"{release.Tag} {release.Date}".Trim();
 
         /// <summary>Versão de cada ficheiro da pasta. Se não for legível, os ficheiros voltam a ser descarregados.</summary>

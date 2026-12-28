@@ -31,7 +31,9 @@ No console at hand? Select **View with sample data**. Nothing is sent in that mo
 
 **Coming from 0.0.3 or earlier?** Close the app and replace the executable once. Keep your data folder. On Linux, extract the package first.
 
-From 0.0.4, sidsPS5 checks for a stable GitHub release when you open it, with a default interval of six hours. It downloads the matching package and checks its size and SHA-256 against GitHub. Keep the app in a writable folder. Windows keeps one previous copy with the suffix `.sids.old`. Linux replaces the executable when you close the app. The update takes effect on the next launch without interrupting transfers.
+Automatic updates are available from 0.0.4. Starting with 0.0.6, sidsPS5 checks for a stable GitHub release at startup and while open when the interval has elapsed (six hours by default). After a network failure it retries in 5 minutes, then in 15 minutes, then hourly. Settings shows the last successful check, download progress or the next retry.
+
+sidsPS5 downloads the matching package and checks its size and SHA-256 against GitHub. Keep the app in a writable folder. Windows keeps one previous copy with the suffix `.sids.old`. Linux replaces the executable when you close the app. The update takes effect on the next launch without interrupting transfers. A short summary shows what changed.
 
 In **Settings**, you can change the interval, turn off **Update sidsPS5 automatically** or select **Update now**. Updating the desktop app leaves your console untouched.
 
@@ -41,6 +43,16 @@ In **Settings**, you can change the interval, turn off **Update sidsPS5 automati
 - **Files** — Open a folder and use the star or **Favorites** menu to save it or jump to a saved path. Each console IP has its own shortcuts.
 - **Home → What changed** — Compare two consecutive complete scans of the same console. See new or missing items, version changes and payload size changes. An unplugged drive can make an item disappear from a scan.
 - **Settings → Clear old downloads…** — Review the file names and space you can recover before confirming. This only removes older downloads tracked by sidsPS5 on this computer. Current downloads, backup ZIPs and console files stay in place.
+
+## Everyday shortcuts
+
+- **Tools → Skip this version** hides one update from reminders and batch updates. The next version appears automatically.
+- **Files** lets you search the open folder with Ctrl+F and revisit the last five folders per console from the favorites menu. Free space appears when the FTP server supports it.
+- **Files → Settings backup…** saves configuration files from the open folder to a private ZIP on your computer. Open the same folder to restore. Review the list before replacing files. Keep the ZIP safe. It may contain private data.
+- **Settings → Offline mode** keeps the catalog and last scan available without checking for updates or connecting to the console. You can also enable transfer notifications while minimized. Linux uses `notify-send` when available.
+- **Export preferences…** saves settings, favorites, skipped versions and named profiles, including IP addresses. FTP credentials and GitHub tokens are excluded. Import keeps existing profiles with the same name.
+
+Backups cover INI, CFG, CONF, JSON, TOML, XML, YAML, YML and properties files directly inside an app folder under `/data`, `/user/data` or an external drive. Hidden files, app metadata and subfolders are excluded. The limits are 100 files, 2 MiB each and 16 MiB in total.
 
 ## Install a homebrew ZIP
 
@@ -82,6 +94,8 @@ Use **My PS5 → Save profile…** to name a connection. Select a saved profile 
 Settings, profiles, history, the last scan and downloads stay on your computer. Windows uses `userdata` beside the `.exe` or `%LOCALAPPDATA%\sidsPS5` if that folder is read-only. Linux uses `$XDG_DATA_HOME/sidsPS5`, normally `~/.local/share/sidsPS5`.
 
 The FTP password and the optional GitHub token are stored there unencrypted.
+
+Reports are anonymous by default. They show numeric versions and catalog status. Turning off **Anonymous report** includes your local IP, other installed apps and PC tools. Review the report before sharing.
 
 The app only contacts your PS5, GitHub and PKG-Zone, which is where versions and downloads come from. **Search the network** also tries the other devices on your local network, to find the PS5.
 

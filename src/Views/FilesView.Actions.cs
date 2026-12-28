@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using Microsoft.Win32;
 using SidsPS5.Core;
 using static SidsPS5.Core.Lang;
@@ -21,6 +22,48 @@ namespace SidsPS5.Views
 
         List<string> _moving; // caminhos escolhidos em «Mover…», à espera da pasta de destino
 
+        void OnBackupMenu(object sender, RoutedEventArgs e)
+        {
+            if (!_shell.Idle || !CanSend) return;
+            var menu = new ContextMenu { PlacementTarget = BackupMenu, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+            var save = new MenuItem { Header = T("Guardar configurações…") };
+            var restore = new MenuItem { Header = T("Repor configurações…") };
+            save.Click += async (_, __) => await BackupSettings(false);
+            restore.Click += async (_, __) => await BackupSettings(true);
+            menu.Items.Add(save);
+            menu.Items.Add(restore);
+            menu.IsOpen = true;
+        }
+
+        async Task BackupSettings(bool restore)
+        {
+            var here = (host: _host, folder: _folder);
+            var title = restore ? T("Repor configurações…") : T("Guardar configurações…");
+            if (!ConfigBackup.Allowed(here.folder))
+            {
+                await _shell.Show(title, T("Abre a pasta de configurações da app em /data, /user/data ou num disco externo."), T("Fechar"));
+                return;
+            }
+            ConfigBackup copy = null;
+            if (restore)
+            {
+                var open = new OpenFileDialog { Title = title, Filter = "ZIP|*.zip" };
+                if (open.ShowDialog(_shell) != true) return;
+                if (!await _shell.Run(title, _ => copy = ConfigBackup.Open(open.FileName, here.folder))) return;
+                if (await _shell.Confirm(title, copy.RestorePrompt(here.host), T("Repor")))
+                    await Change(here, title, copy.Restore, T("Configurações repostas."), transfer: true);
+                return;
+            }
+            if (!await _shell.Run(title, report =>
+            {
+                using (var ftp = Connect(here.host)) copy = ConfigBackup.Capture(ftp, here.folder, report);
+            })) return;
+            if (!await _shell.Confirm(title, T("A cópia pode conter dados privados. Guarda-a num local seguro."), T("Guardar"), copy.Summary)) return;
+            var save = new SaveFileDialog { Title = title, Filter = "ZIP|*.zip", FileName = $"sidsPS5-{DateTime.Now:yyyyMMdd-HHmmss}.zip" };
+            if (save.ShowDialog(_shell) == true)
+                await _shell.Run(title, _ => copy.Save(save.FileName), T("Guardado."), true);
+        }
+
         async void OnNewFolder(object sender, RoutedEventArgs e) => await CreateFolder();
         async void OnRename(object sender, RoutedEventArgs e) => await Rename(Selected[0]);
         async void OnDelete(object sender, RoutedEventArgs e) => await Delete(Selected);
@@ -32,13 +75,13 @@ namespace SidsPS5.Views
         void OnKeep(object sender, RoutedEventArgs e) { _moving = null; ShowSelection(); }
 
         /// <summary>Escreve na consola e volta a mostrar a pasta, mesmo que tenha falhado: pode ter ficado alguma coisa feita.</summary>
-        async Task Change((string host, string folder) here, string title, Action<FtpClient, Report> work, string done, string select = null)
+        async Task Change((string host, string folder) here, string title, Action<FtpClient, Report> work, string done, string select = null, bool transfer = false)
         {
             await _shell.Run(title, report =>
             {
                 using (var ftp = Connect(here.host)) work(ftp, report);
                 _shell.Session.RescanAfterChange(report);
-            }, done);
+            }, done, transfer);
             if (_shell.Current == Page.Files && Connected && (_host, _folder).Equals(here)) await Browse(here.folder, true, select);
         }
 
@@ -168,7 +211,7 @@ namespace SidsPS5.Views
         {
             RequireSpace(plan);
             using (var ftp = Connect(host)) RemoteFiles.Download(ftp, plan, Progress(plan, report, n => T("A descarregar {0}…", n), (n, i, count) => T("A descarregar {0}… ({1} de {2})", n, i, count)));
-        }, done);
+        }, done, true);
 
         /// <summary>Vale mais dizê-lo já do que ao fim de uma hora.</summary>
         static void RequireSpace(TransferPlan plan)
@@ -235,7 +278,7 @@ namespace SidsPS5.Views
 
             await Change(here, T("A enviar…"), (ftp, report) =>
                 RemoteFiles.Upload(ftp, plan, Progress(plan, report, n => T("A enviar {0}…", n), (n, i, count) => T("A enviar {0}… ({1} de {2})", n, i, count))),
-                items.Length == 1 ? T("{0} enviado.", name) : T("{0} itens enviados.", items.Length), name);
+                items.Length == 1 ? T("{0} enviado.", name) : T("{0} itens enviados.", items.Length), name, true);
         }
 
         /// <summary>

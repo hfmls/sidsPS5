@@ -53,8 +53,11 @@ namespace SidsPS5.Views
             Fill(Hours, Math.Max(1, config.CheckHours).ToString(), ref _shownHours);
             HoursUnit.Text = _shownHours == "1" ? T("hora") : T("horas");
             AutoUpdate.IsChecked = config.AutoUpdateApp;
-            UpdateNow.Visibility = Store.Updates.Installed == null ? Visibility.Visible : Visibility.Collapsed;
-            Note(UpdateNote, Store.Updates.Message ?? T("As novas versões do GitHub ficam ativas na abertura seguinte."));
+            OfflineMode.IsChecked = config.OfflineMode;
+            AnonymousReport.IsChecked = config.AnonymousReport;
+            NotifyTransfers.IsChecked = config.NotifyTransfers;
+            UpdateNow.Visibility = Store.Updates.Installed == null && !Store.Updates.Checking && !config.OfflineMode ? Visibility.Visible : Visibility.Collapsed;
+            Note(UpdateNote, Store.Updates.Status(Store));
             var hasToken = !string.IsNullOrEmpty(config.GithubToken);
             Token.Visibility = hasToken ? Visibility.Collapsed : Visibility.Visible;
             RemoveToken.Visibility = hasToken ? Visibility.Visible : Visibility.Collapsed;
@@ -71,7 +74,7 @@ namespace SidsPS5.Views
 
         string Hint(TextBlock note)
         {
-            if (note == HoursNote) return T("A verificação acontece ao abrir a app.");
+            if (note == HoursNote) return T("O sidsPS5 procura atualizações ao abrir e enquanto estiver aberto.");
             if (note == TokenNote) return string.IsNullOrEmpty(Store.Config.GithubToken) ? T("Opcional. Só faz falta se o GitHub recusar verificações por serem muitas.") : T("Está guardado neste PC.");
             var detected = Store.LastScan?.FirmwareAuto;
             return string.IsNullOrEmpty(detected) ? T("Serve para saber o que é compatível. Está na PS5, em Definições → Sistema → Software do sistema → Informações da consola.") : T("Detetado na consola: {0}. Só precisas de escrever outro se estiver errado.", detected);
@@ -86,7 +89,44 @@ namespace SidsPS5.Views
 
         // ---- preferências -----------------------------------------------------------
 
-        void OnAutoUpdate(object sender, RoutedEventArgs e) => Write(UpdateNote, c => c.AutoUpdateApp = AutoUpdate.IsChecked == true);
+        void OnAutoUpdate(object sender, RoutedEventArgs e)
+        {
+            if (Write(UpdateNote, c => c.AutoUpdateApp = AutoUpdate.IsChecked == true)) Refresh();
+        }
+
+        void OnPreferences(object sender, RoutedEventArgs e)
+        {
+            if (Write(UpdateNote, c =>
+            {
+                c.OfflineMode = OfflineMode.IsChecked == true;
+                c.NotifyTransfers = NotifyTransfers.IsChecked == true;
+                c.AnonymousReport = AnonymousReport.IsChecked == true;
+            })) _shell.RefreshView();
+        }
+
+        async void OnNews(object sender, RoutedEventArgs e) => await _shell.Show(AppVersion.Text, AppUpdates.News, T("Fechar"));
+
+        async void OnExport(object sender, RoutedEventArgs e)
+        {
+            SaveFields();
+            var title = T("Exportar preferências…");
+            if (!await _shell.Confirm(title, Preferences.Disclosure, T("Guardar"))) return;
+            var dialog = new SaveFileDialog { FileName = "sidsPS5.json", Filter = "JSON|*.json", Title = title };
+            if (dialog.ShowDialog(_shell) == true)
+                await _shell.Run(title, _ => Preferences.Export(Store, dialog.FileName), T("Guardado."));
+        }
+
+        async void OnImport(object sender, RoutedEventArgs e)
+        {
+            SaveFields();
+            var title = T("Importar preferências…");
+            var dialog = new OpenFileDialog { Filter = "JSON|*.json", Title = title };
+            if (dialog.ShowDialog(_shell) != true) return;
+            Preferences prefs = null;
+            if (!await _shell.Run(title, _ => prefs = Preferences.Read(dialog.FileName))) return;
+            if (!await _shell.Confirm(title, prefs.Summary, T("Importar"))) return;
+            if (await _shell.Run(title, _ => Store.Import(prefs))) _shell.ChangeLanguage(Store.Config.Language);
+        }
 
         async void OnUpdateNow(object sender, RoutedEventArgs e)
         {
@@ -201,7 +241,7 @@ namespace SidsPS5.Views
         {
             ReportButtons.IsEnabled = false;
             var session = _shell.Session;
-            try { await use(await Task.Run(() => TextReport.Build(session.Overview, session.Catalog))); }
+            try { await use(await Task.Run(() => TextReport.Build(session.Overview, session.Catalog, Store.Config.AnonymousReport))); }
             catch (ExternalException) { _shell.Toast(T("Outra app está a usar a área de transferência. Tenta outra vez."), Tone.Warn); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { _shell.Toast(T("Não consegui guardar o relatório: {0}", e.Message), Tone.Bad); }
             finally { ReportButtons.IsEnabled = true; }

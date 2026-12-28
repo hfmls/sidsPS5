@@ -13,6 +13,7 @@ namespace SidsPS5
         public static async Task<bool> UpdateEverything(Shell shell)
         {
             var session = shell.Session;
+            if (session.Store.Config.OfflineMode) { shell.Go(Page.Settings); return false; }
             var problems = new List<string>();
             if (!await shell.Run(T("A verificar…"), report =>
             {
@@ -65,7 +66,7 @@ namespace SidsPS5
             {
                 result = Installer.Run(shell.Session, plan, report);
                 updated = shell.Session.RescanAfterChange(report);
-            })) return;
+            }, transfer: true)) return;
             await Tell(shell, result, updated);
         }
 
@@ -84,7 +85,7 @@ namespace SidsPS5
             var path = Downloads.Find(shell.Session.Store, t.Tool, t.Latest, asset);
             if (path == null && !await shell.Run(T("A descarregar {0}…", asset.Name), report =>
                 path = Downloads.Get(shell.Session.Store, t.Tool, t.Latest, asset, (done, total) =>
-                    report(total > 0 ? (int)(100 * done / total) : 0, T("A descarregar {0}… {1}", asset.Name, Ui.Size(done)))), T("Descarregado."))) return;
+                    report(total > 0 ? (int)(100 * done / total) : 0, T("A descarregar {0}… {1}", asset.Name, Ui.Size(done)))), T("Descarregado."), true)) return;
             Ui.OpenExternal(Path.GetDirectoryName(path));
         }
     }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -30,7 +31,7 @@ namespace SidsPS5.Core
             LastScan = Load<Scan>("ps5_scan");
         }
 
-        public Config Config { get; }
+        public Config Config { get; private set; }
         public State State { get; }
         public ReleaseCache Releases { get; }
         public Scan LastScan { get; private set; }
@@ -55,6 +56,28 @@ namespace SidsPS5.Core
         }
 
         public void UpdateConfig(Action<Config> change) { lock (Lock) { change(Config); Save("config", Config); } }
+
+        public void Import(Preferences preferences)
+        {
+            lock (Lock)
+            {
+                var next = Json.Read<Config>(Json.Write(Config));
+                preferences.Merge(next);
+                Save("config", next);
+                Config = next;
+            }
+        }
+
+        public bool FirstLaunchAfterUpdate()
+        {
+            var version = AppUpdates.Current.ToString(3);
+            var previous = State.AppVersion;
+            if (version == previous) return false;
+            var upgrade = Version.TryParse(previous, out var old) ? old < AppUpdates.Current :
+                new[] { "cache", "config", "state", "ps5_scan" }.Any(name => File.Exists(FilePath(name)));
+            UpdateState(s => s.AppVersion = version);
+            return upgrade;
+        }
 
         public void UpdateState(Action<State> change) { lock (Lock) { change(State); SaveIfFree("state", State); } }
 

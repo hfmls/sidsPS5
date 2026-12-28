@@ -54,6 +54,11 @@
                             <TextBlock x:Name="HoursNote" Style="{StaticResource Note}" />
                         </StackPanel>
                     </DockPanel>
+                    <StackPanel Margin="0,10,0,2" IsEnabled="{Binding Idle, RelativeSource={RelativeSource AncestorType=local:Shell}}">
+                        <CheckBox x:Name="OfflineMode" Content="{local:T 'Modo offline'}" Foreground="{StaticResource Text}" Click="OnPreferences" />
+                        <CheckBox x:Name="NotifyTransfers" Content="{local:T 'Avisar no fim das transferências com a app minimizada'}"
+                                  Foreground="{StaticResource Text}" Margin="0,10,0,0" Click="OnPreferences" />
+                    </StackPanel>
                     <DockPanel Style="{StaticResource Row}">
                         <StackPanel Style="{StaticResource Side}">
                             <Button x:Name="UpdateNow" Content="{local:T 'Atualizar agora'}" Click="OnUpdateNow"
@@ -89,6 +94,8 @@
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="{local:T 'Relatório'}" />
                             <TextBlock Text="{local:T 'Um resumo do que tens instalado, para guardar ou pedir ajuda.'}" Style="{StaticResource Note}" />
+                            <CheckBox x:Name="AnonymousReport" Content="{local:T 'Relatório anónimo'}" Margin="0,6,0,0"
+                                      Foreground="{StaticResource Text}" Click="OnPreferences" />
                         </StackPanel>
                     </DockPanel>
                     <DockPanel Style="{StaticResource Row}">
@@ -101,8 +108,11 @@
                             <TextBlock Text="{local:T 'O que descarregaste e o que a app guarda neste PC.'}" Style="{StaticResource Note}" />
                         </StackPanel>
                     </DockPanel>
-                    <Button Content="{local:T 'Limpar downloads antigos…'}" Click="OnCleanup" Style="{StaticResource Link}"
-                            HorizontalAlignment="Left" Margin="-6,0,0,6" IsEnabled="{Binding Idle, RelativeSource={RelativeSource AncestorType=local:Shell}}" />
+                    <WrapPanel Margin="-6,0,0,6" IsEnabled="{Binding Idle, RelativeSource={RelativeSource AncestorType=local:Shell}}">
+                        <Button Content="{local:T 'Limpar downloads antigos…'}" Click="OnCleanup" Style="{StaticResource Link}" />
+                        <Button Content="{local:T 'Exportar preferências…'}" Click="OnExport" Style="{StaticResource Link}" />
+                        <Button Content="{local:T 'Importar preferências…'}" Click="OnImport" Style="{StaticResource Link}" />
+                    </WrapPanel>
                     <DockPanel x:Name="DemoRow" Style="{StaticResource Row}">
                         <StackPanel Style="{StaticResource Side}">
                             <Button Content="{local:T 'Experimentar'}" Click="OnDemo" IsEnabled="{Binding Idle, RelativeSource={RelativeSource AncestorType=local:Shell}}" />
@@ -115,7 +125,10 @@
                 </StackPanel>
             </Border>
 
-            <TextBlock x:Name="AppVersion" Style="{StaticResource Small}" Margin="0,22,0,0" />
+            <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                <TextBlock x:Name="AppVersion" Style="{StaticResource Small}" VerticalAlignment="Center" />
+                <Button Content="{local:T 'Novidades desta versão'}" Click="OnNews" Style="{StaticResource Link}" Margin="10,0,0,0" />
+            </StackPanel>
             </StackPanel>
         </Grid>
     </ScrollViewer>

@@ -37,14 +37,30 @@ namespace SidsPS5
             var window = new Shell(new Session(data));
             MainWindow = window;
             var store = window.Session.Store;
-            Exit += (_, __) => store.Updates.Stop();
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+            timer.Tick += (_, __) =>
+            {
+                if (MainWindow is Shell active && active.Idle && !active.DialogLayer.IsVisible &&
+                    !store.Updates.Checking && store.Updates.Due(store)) CheckApp(store);
+            };
+            Exit += (_, __) => { timer.Stop(); store.Updates.Stop(); };
+            var showNews = store.FirstLaunchAfterUpdate();
             window.Show();
+            if (showNews)
+                window.Toast("sidsPS5 " + AppUpdates.Current.ToString(3) + " · " + AppUpdates.News, Tone.Neutral);
+            timer.Start();
             if (store.Updates.Due(store)) CheckApp(store);
         }
 
         async void CheckApp(Store store)
         {
-            await Task.Run(() => store.Updates.Check(store, true, (_, __) => { }));
+            var task = Task.Run(() => store.Updates.Check(store, true, (_, __) => { }));
+            while (!task.IsCompleted)
+            {
+                if (MainWindow is Shell view && view.Current == Page.Settings && view.IsLoaded) view.RefreshView();
+                await Task.WhenAny(task, Task.Delay(750));
+            }
+            await task;
             // Uma mudança de idioma pode ter recriado a janela entretanto.
             if (MainWindow is Shell active && active.IsLoaded)
             {

@@ -95,6 +95,30 @@ namespace SidsPS5.Tests
 
         // ---- ferramentas ------------------------------------------------------------------
 
+        public void SkipsOnlyTheSelectedRelease()
+        {
+            using (var ps5 = NewPs5())
+            {
+                Publish("nexhen", "v1.50", "nexHEN-PS5.elf");
+                ConnectTo(ps5);
+                using (var app = new AppWindow(_session))
+                {
+                    app.Click("NavTools");
+                    app.Choose("List", (ToolRow row) => row.Name == "nexHEN");
+                    app.Click("Ignorar esta versão");
+                    app.Sees("Voltar a avisar");
+                    Check.True(!_session.Overview.Outdated.Any(t => t.Tool.Id == "nexhen"), "sem aviso");
+                    Check.True(new Session(_session.Store.Folder).Overview.Find("nexhen").Ignored, "guardada");
+                    app.Click("Voltar a avisar");
+                    app.Sees("Ignorar esta versão");
+                    Check.True(!_session.Overview.Find("nexhen").Ignored, "aviso retomado");
+                }
+                _session.ToggleIgnored(_session.Overview.Find("nexhen"));
+                Publish("nexhen", "v1.60", "nexHEN-PS5.elf");
+                Check.True(_session.Overview.Outdated.Any(t => t.Tool.Id == "nexhen"), "aviso da versão seguinte");
+            }
+        }
+
         public void UpdatesWhatIsOutdated()
         {
             using (var ps5 = NewPs5())
@@ -393,6 +417,18 @@ namespace SidsPS5.Tests
             app.Wait(() => app.DialogOpen, "a pergunta");
             Check.True(app.Dialog.Contains("pasta do sistema"), "avisa: " + app.Dialog);
             app.Answer("DialogCancel");
+        });
+
+        public void FiltersFolderLocally() => InFiles((ps5, app) =>
+        {
+            app.Done();
+            var connections = ps5.Connections;
+            app.Type("FileSearch", "SEM-FICHEIROS");
+            app.Sees("Sem resultados.");
+            Check.Equal(0, app.Items("Files", (object row) => row.ToString()).Count);
+            app.Type("FileSearch", "NEXhen");
+            Check.Equal("nexHEN", app.Items("Files", (object row) => row.ToString()).Single());
+            Check.Equal(connections, ps5.Connections);
         });
 
         void InFiles(Action<FakePs5, AppWindow> test)

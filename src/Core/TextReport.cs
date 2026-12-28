@@ -10,8 +10,9 @@ namespace SidsPS5.Core
     /// <summary>Relatório em Markdown para copiar ou guardar. Cada ferramenta aparece numa só tabela.</summary>
     static class TextReport
     {
-        public static string Build(Overview overview, Catalog catalog)
+        public static string Build(Overview overview, Catalog catalog, bool anonymous = false)
         {
+            if (anonymous) return Anonymous(overview);
             var text = new StringBuilder($"# {T("sidsPS5: relatório")}\n\n");
             text.Append(T("Criado em {0:g} · catálogo de {1}", DateTime.Now, catalog.Updated)).Append('\n');
             AddSummary(text, overview);
@@ -26,6 +27,19 @@ namespace SidsPS5.Core
                 AddTable(text, T("Outras apps na PS5"), new[] { T("App"), "ID", T("Versão") }, apps.Select(a => new[] { a.Name, a.Tid, a.Version }));
             }
             AddTools(text, T("Ferramentas de PC"), overview.Tools.Where(t => t.Tool.IsPc && t.Installed));
+            return text.ToString();
+        }
+
+        // Incluir apenas dados do catálogo e versões numéricas. Sem caminhos, IPs, avisos ou nomes de apps do utilizador.
+        static string Anonymous(Overview overview)
+        {
+            var text = new StringBuilder($"# sidsPS5 {AppUpdates.Current.ToString(3)} · {T("Relatório anónimo")}\n\n");
+            string Numeric(string value) => value != null && value.Length <= 24 &&
+                System.Text.RegularExpressions.Regex.IsMatch(value, @"\A[vV]?[0-9]{1,5}(?:\.[0-9]{1,5}){0,2}\z") ? value : "—";
+            text.AppendLine(T("Firmware") + " " + Numeric(overview.Firmware));
+            AddTable(text, T("Ferramentas"), new[] { T("Ferramenta"), T("Tens"), T("Última"), T("Estado") },
+                overview.Tools.Where(t => !t.Tool.IsPc && (t.Tool.IsCore || t.Installed))
+                    .Select(t => new[] { t.Tool.Name, Numeric(t.Version), Numeric(t.Latest?.Tag), Status.StatusText(t) }));
             return text.ToString();
         }
 

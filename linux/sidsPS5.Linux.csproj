@@ -3,7 +3,7 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>sidsPS5</AssemblyName>
     <RootNamespace>SidsPS5</RootNamespace>
-    <Version>0.0.5</Version>
+    <Version>0.0.6</Version>
     <TargetFramework>net10.0</TargetFramework>
     <RuntimeIdentifiers>linux-x64;linux-arm64</RuntimeIdentifiers>
     <DebugType>none</DebugType>

@@ -37,7 +37,7 @@ namespace SidsPS5
         public static string StatusText(ToolState t) => Status.StatusText(t);
 
         public static Tone StatusTone(ToolState t) =>
-            t.Status == ToolStatus.Current || t.Covered || t.Sent ? Tone.Ok : t.Status == ToolStatus.Outdated ? Tone.Warn : Tone.Neutral;
+            t.Status == ToolStatus.Current || t.Covered || t.Sent ? Tone.Ok : t.Status == ToolStatus.Outdated && !t.Ignored ? Tone.Warn : Tone.Neutral;
 
         /// <summary>«1.2.0 → 1.3.0», ou só a versão que se conhece.</summary>
         public static string VersionText(ToolState t)

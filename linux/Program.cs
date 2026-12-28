@@ -61,6 +61,10 @@ namespace SidsPS5.Linux
             Set("fw", Store.Config.Ps5Firmware);
             Set("hours", Store.Config.CheckHours.ToString());
             Set("autoApp", Store.Config.AutoUpdateApp ? "1" : "0");
+            Set("offline", Store.Config.OfflineMode ? "1" : "0");
+            Set("notify", Store.Config.NotifyTransfers ? "1" : "0");
+            Set("anonymous", Store.Config.AnonymousReport ? "1" : "0");
+            Set("news", "sidsPS5 " + AppUpdates.Current.ToString(3) + " · " + AppUpdates.News);
             Set("token", Store.Config.GithubToken);
             Set("location", "sidsPS5 " + typeof(Desktop).Assembly.GetName().Version.ToString(3) + "   ·   " + Store.Folder);
             Set("folder", "/data");
@@ -72,6 +76,8 @@ namespace SidsPS5.Linux
         {
             _session.StartDemo();
             Refresh();
+            ShowNews();
+            if (Eval("winfo manager .n.home.news") != "pack" || Get("news") == "") throw new InvalidDataException();
             if (Overview.Find("orion") == null || Eval("llength [.n.tools.list.t children {}]") == "0") throw new InvalidDataException();
             foreach (var page in new[] { "home", "tools", "ps", "files", "send", "settings" }) Eval($".n select .n.{page}; update");
             Eval("set action {}; .n.settings.update.auto invoke");
@@ -102,6 +108,18 @@ namespace SidsPS5.Linux
             if (Get("action") != "forgetFolder") throw new InvalidDataException();
             Execute("forgetFolder");
             if (_session.FolderFavorites.Count != 0) throw new InvalidDataException();
+            _files.Add(new RemoteItem { Name = "first.bin" });
+            _files.Add(new RemoteItem { Name = "Config.ini" });
+            Set("fileSearch", "CONFIG");
+            Execute("fileFilter");
+            if (Eval(".n.files.list.t children {}") != "1") throw new InvalidDataException();
+            Eval("set action {}; .n.settings.options.offline invoke");
+            if (Get("action") != "preferences") throw new InvalidDataException();
+            Execute("preferences");
+            if (!new Store(Store.Folder).Config.OfflineMode || Get("fileSearch") != "" || Get("updateNote") != T("Modo offline"))
+                throw new InvalidDataException();
+            ReloadSettings();
+            if (Get("offline") != "1" || Get("anonymous") != "1") throw new InvalidDataException();
             Console.WriteLine($"sidsPS5 {RuntimeInformation.ProcessArchitecture} · Tk {Eval("package present Tk")} · OK");
         }
 
@@ -124,9 +142,12 @@ namespace SidsPS5.Linux
         void Show(string message, string title = "sidsPS5") => Dialog(title, message, null);
         string Ask(string title, string message, string value) => Dialog(title, message, T("Guardar"), value) ? Get("value").Trim() : null;
 
+        void ShowNews() => Eval("pack .n.home.news -after .n.home.title -anchor w -pady 6");
+
         void Open()
         {
             var store = Store;
+            if (store.FirstLaunchAfterUpdate()) ShowNews();
             Task check = null;
             if (store.Updates.Due(store))
                 check = Task.Run(() => store.Updates.Check(store, true, (_, __) => { }));
@@ -138,9 +159,19 @@ namespace SidsPS5.Linux
                     check = null;
                     UpdateStatus();
                 }
-                // A thread de trabalho nunca entra no Tcl. Só acordar o ciclo enquanto há uma verificação.
-                if (Get("action") == "") Eval(check == null ? "vwait action" :
-                    "set tick [after 500 {act tick}]; vwait action; after cancel $tick");
+                if (check == null && store.Updates.Due(store))
+                    check = Task.Run(() => store.Updates.Check(store, true, (_, __) => { }));
+                if (check != null) UpdateStatus();
+                if (Get("action") == "")
+                {
+                    if (check == null && (store.Config.OfflineMode || !store.Config.AutoUpdateApp || store.Updates.Installed != null))
+                        Eval("vwait action");
+                    else
+                    {
+                        Set("waitMs", check == null ? "60000" : "500");
+                        Eval("set tick [after $waitMs {act tick}]; vwait action; after cancel $tick");
+                    }
+                }
                 var action = Get("action");
                 Set("action", "");
                 if (action == "quit") break;
@@ -150,8 +181,10 @@ namespace SidsPS5.Linux
 
         void UpdateStatus()
         {
-            Set("updateNote", Store.Updates.Message ?? T("As novas versões do GitHub ficam ativas na abertura seguinte."));
-            if (Store.Updates.Installed != null) Eval(".n.settings.update.appUpdate state disabled");
+            Set("updateNote", Store.Updates.Status(Store));
+            if (Store.Updates.Installed != null) Set("status", Get("updateNote"));
+            var disabled = Store.Config.OfflineMode || Store.Updates.Installed != null || Store.Updates.Checking;
+            Eval(".n.settings.update.appUpdate state " + (disabled ? "disabled" : "!disabled"));
         }
 
         void Handle(string action)
@@ -166,7 +199,20 @@ namespace SidsPS5.Linux
         }
 
         // A janela e o intérprete pertencem à thread principal. Só o trabalho demorado vai para outra.
-        void Work(Action<Report> work)
+        void Notify(bool success)
+        {
+            if (!Store.Config.NotifyTransfers || Eval("wm state .") != "iconic") return;
+            try
+            {
+                var info = new System.Diagnostics.ProcessStartInfo("/usr/bin/notify-send") { UseShellExecute = false };
+                info.ArgumentList.Add("sidsPS5");
+                info.ArgumentList.Add(success ? T("Transferência concluída.") : T("A transferência falhou."));
+                using var notification = System.Diagnostics.Process.Start(info);
+            }
+            catch (System.ComponentModel.Win32Exception) { Eval("bell"); }
+        }
+
+        void Work(Action<Report> work, bool transfer = false)
         {
             using var cancel = new CancellationTokenSource();
             var gate = new object();
@@ -188,7 +234,10 @@ namespace SidsPS5.Linux
                     Thread.Sleep(35);
                 }
                 task.GetAwaiter().GetResult();
+                if (transfer) Notify(true);
             }
+            catch (OperationCanceledException) { throw; }
+            catch { if (transfer) Notify(false); throw; }
             finally
             {
                 Eval("endJob");
@@ -210,18 +259,19 @@ namespace SidsPS5.Linux
 
         void Refresh()
         {
-            UpdateStatus();
             var scan = Overview.Scan;
             Set("changes", T("O que mudou ({0})", scan?.Changes?.Count ?? 0));
             Eval(scan?.Changes == null ? "pack forget .n.home.changes" : "pack .n.home.changes -before .n.home.list -anchor w");
             FolderMenu();
-            Set("status", _session.Demo ? T("Demonstração") : scan == null ? T("PS5 por ligar") : $"{scan.Host}   ·   {Overview.Firmware}");
+            Set("status", _session.Demo ? T("Demonstração") : Store.Config.OfflineMode ? T("Modo offline") :
+                scan == null ? T("PS5 por ligar") : $"{scan.Host}   ·   {Overview.Firmware}");
+            UpdateStatus();
             Set("demoLabel", _session.Demo ? T("Sair da demonstração") : T("Ver com dados de exemplo"));
             Eval(".n.home.a.demo configure -text $demoLabel");
             var updates = UpdateQueue.Candidates(_session).Count();
             Set("updates", T("Atualizar em conjunto ({0})", updates));
             Eval(".n.home.a.batch configure -text $updates");
-            Eval(updates > 1 && !_session.Demo ? ".n.home.a.batch state !disabled" : ".n.home.a.batch state disabled");
+            Eval(updates > 1 && !_session.Demo && !Store.Config.OfflineMode ? ".n.home.a.batch state !disabled" : ".n.home.a.batch state disabled");
             Clear(".n.home.list.t");
             foreach (var t in Overview.Tools.OrderByDescending(t => t.Status == ToolStatus.Outdated).ThenByDescending(t => t.Tool.IsCore))
                 if (t.Installed || t.Tool.IsCore || t.Sent)
@@ -250,8 +300,10 @@ namespace SidsPS5.Linux
                 Add(".n.tools.list.t", id, (favorite ? "★  " : "") + t.Tool.Name, t.CategoryName, t.Latest?.Tag, Status.StatusText(t));
                 _ui.Set("favoriteLabel", favorite ? T("Remover dos favoritos") : T("Adicionar aos favoritos"), id);
                 _ui.Set("desc", t.Tool.Desc, id);
-                _ui.Set("caninstall", t.CanInstall && !t.Covered && !_session.Demo ? "1" : "0", id);
-                _ui.Set("hasfile", t.Asset != null ? "1" : "0", id);
+                _ui.Set("ignoreLabel", t.Status == ToolStatus.Outdated && t.Latest?.Available == true ?
+                    (t.Ignored ? T("Voltar a avisar") : T("Ignorar esta versão")) : "", id);
+                _ui.Set("caninstall", t.CanInstall && !t.Covered && !_session.Demo && !Store.Config.OfflineMode ? "1" : "0", id);
+                _ui.Set("hasfile", t.Asset != null && !Store.Config.OfflineMode ? "1" : "0", id);
                 _ui.Set("backup", !_session.Demo && Downloads.PreviousZip(Store, t.Tool) != null ? "1" : "0", id);
                 _ui.Set("verb", !t.Installed ? T("Instalar") : t.Status == ToolStatus.Current ? T("Reinstalar") : T("Atualizar"), id);
             }
@@ -272,6 +324,10 @@ namespace SidsPS5.Linux
                     Eval(".n select .n.tools; if {$selected ne {}} {.n.tools.list.t selection set $selected; .n.tools.list.t see $selected}");
                     break;
                 case "filter": Tools(); break;
+                case "fileFilter": FilterFiles(); break;
+                case "ignore":
+                    if (tool != null) { _session.ToggleIgnored(tool); Refresh(); }
+                    break;
                 case "favorite":
                     if (tool != null) { _session.ToggleTool(tool.Tool.Id); Tools(); }
                     break;
@@ -289,6 +345,34 @@ namespace SidsPS5.Linux
                     break;
                 case "autoApp":
                     Store.UpdateConfig(c => c.AutoUpdateApp = Get("autoApp") == "1");
+                    UpdateStatus();
+                    break;
+                case "preferences":
+                    Store.UpdateConfig(c =>
+                    {
+                        c.OfflineMode = Get("offline") == "1";
+                        c.NotifyTransfers = Get("notify") == "1";
+                        c.AnonymousReport = Get("anonymous") == "1";
+                    });
+                    if (Store.Config.OfflineMode) ResetFiles();
+                    Refresh();
+                    break;
+                case "news": Show(AppUpdates.News, "sidsPS5 " + AppUpdates.Current.ToString(3)); break;
+                case "exportPrefs":
+                    if (!Confirm(T("Exportar preferências…"), Preferences.Disclosure, T("Guardar"))) break;
+                    var export = Eval("tk_getSaveFile -defaultextension .json -initialfile sidsPS5.json");
+                    if (export == "") break;
+                    Preferences.Export(Store, export);
+                    Show(T("Guardado."));
+                    break;
+                case "importPrefs":
+                    var import = Eval("tk_getOpenFile -filetypes {{{JSON} {.json}}}");
+                    if (import == "") break;
+                    var prefs = Preferences.Read(import);
+                    if (!Confirm(T("Importar preferências…"), prefs.Summary, T("Importar"))) break;
+                    Store.Import(prefs);
+                    ReloadSettings();
+                    Show(T("Guardado."));
                     break;
                 case "appUpdate":
                     Work(r => Store.Updates.Check(Store, false, r));
@@ -299,6 +383,7 @@ namespace SidsPS5.Linux
                     Refresh();
                     break;
                 case "check": case "refresh":
+                    Store.Config.RequireOnline();
                     int errors = 0;
                     Work(r =>
                     {
@@ -311,7 +396,7 @@ namespace SidsPS5.Linux
                 case "notes": Show(tool.Latest?.Notes ?? tool.Tool.Desc, tool.Tool.Name); break;
                 case "download":
                     string path = null;
-                    Work(r => path = Downloads.Get(Store, tool.Tool, tool.Latest, tool.Asset, (n, size) => r(Percent(n, size), tool.Asset.Name)));
+                    Work(r => path = Downloads.Get(Store, tool.Tool, tool.Latest, tool.Asset, (n, size) => r(Percent(n, size), tool.Asset.Name)), true);
                     Show(path, T("Descarregado."));
                     break;
                 case "install":
@@ -327,11 +412,11 @@ namespace SidsPS5.Linux
                     Work(r => batch = UpdateQueue.Prepare(_session, r));
                     if (!Confirm(batch.Title, batch.Summary, T("Atualizar"))) break;
                     string result = null;
-                    Work(r => result = batch.Run(_session, r));
+                    Work(r => result = batch.Run(_session, r), true);
                     Show(result, T("Atualizações"));
                     break;
                 case "report":
-                    Set("report", TextReport.Build(Overview, _session.Catalog));
+                    Set("report", TextReport.Build(Overview, _session.Catalog, Store.Config.AnonymousReport));
                     Eval("clipboard clear; clipboard append -- $report");
                     Show(T("Copiado."));
                     break;
@@ -354,7 +439,7 @@ namespace SidsPS5.Linux
         {
             InstallResult result = null;
             var refreshed = true;
-            Work(r => { result = change(r); refreshed = _session.RescanAfterChange(r); });
+            Work(r => { result = change(r); refreshed = _session.RescanAfterChange(r); }, true);
             var message = result.Message + "\n\n" + result.NextStep;
             if (!refreshed) message += "\n" + T("Não consegui voltar a ler a PS5. Quando ela responder, carrega em «Verificar agora», no Início.");
             Show(message.Trim(), result.Confirmed ? T("Enviado") : T("Falta confirmar na PS5"));
@@ -387,6 +472,7 @@ namespace SidsPS5.Linux
                     { _session.ForgetProfile(profile); Profiles(); Fill(Store.Config); }
                     return;
                 case "discover":
+                    Store.Config.RequireOnline();
                     List<FoundConsole> found = null;
                     Work(r => found = Network.Discover(r));
                     if (found.Count == 0) Show(T("Não encontrei nenhuma PS5. Confirma que está ligada, na mesma rede e com o jailbreak feito, ou escreve o IP."));
@@ -421,17 +507,20 @@ namespace SidsPS5.Linux
             var fw = Get("fw").Trim();
             if (fw != "") fw = Versions.NormalizeFirmware(fw) ?? throw new Ps5Exception(T("Firmware da PS5") + " (NN.NN)");
             Store.UpdateConfig(c => { c.Ps5Firmware = fw; c.CheckHours = hours; c.Language = language; c.GithubToken = Get("token").Trim(); });
-            if (language != Current.Code)
-            {
-                var demo = _session.Demo;
-                _session = new Session(Store);
-                if (demo) _session.StartDemo();
-                Eval("destroy .top .n");
-                Load();
-                Eval(".n select .n.settings");
-            }
+            if (language != Current.Code) ReloadSettings();
             else { _session.Refresh(); Refresh(); }
             Show(T("Guardado."));
+        }
+
+        void ReloadSettings()
+        {
+            var demo = _session.Demo;
+            _session = new Session(Store);
+            if (demo) _session.StartDemo();
+            ResetFiles();
+            Eval("destroy .top .n");
+            Load();
+            Eval(".n select .n.settings");
         }
 
         void SendPayload(bool file)

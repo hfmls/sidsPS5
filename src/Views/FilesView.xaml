@@ -78,6 +78,13 @@
                 </StackPanel>
             </Grid>
 
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                <Button x:Name="BackupMenu" DockPanel.Dock="Right" Content="{local:T 'Configurações…'}"
+                        Style="{StaticResource Link}" Click="OnBackupMenu" Margin="12,0,0,0" />
+                <TextBlock x:Name="Space" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" Style="{StaticResource Small}" />
+                <TextBox x:Name="FileSearch" Tag="{local:T 'Procurar nesta pasta'}" AutomationProperties.Name="{local:T 'Procurar nesta pasta'}"
+                         TextChanged="OnSearch" />
+            </DockPanel>
             <DockPanel x:Name="ErrorBar" DockPanel.Dock="Top" Margin="0,4,0,12" Visibility="Collapsed">
                 <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" Foreground="{StaticResource Bad}" VerticalAlignment="Top" Margin="0,3,10,0" />
                 <Button DockPanel.Dock="Right" Content="{local:T 'Tentar de novo'}" Style="{StaticResource Link}" VerticalAlignment="Top" Margin="16,-4,-6,0" Click="OnRetry" />

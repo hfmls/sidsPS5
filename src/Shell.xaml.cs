@@ -110,6 +110,7 @@ namespace SidsPS5
         {
             var scan = Session.Overview.Scan;
             ConsoleLine.Text = Session.Demo ? T("Demonstração") : scan == null ? T("PS5 por ligar") : scan.Host + "\n" + T("Vista {0}", Ui.Ago(scan.ScannedAt));
+            if (Session.Store.Config.OfflineMode) ConsoleLine.Text = T("Modo offline");
             LeaveDemo.Visibility = Session.Demo ? Visibility.Visible : Visibility.Collapsed;
         }
 
@@ -140,7 +141,7 @@ namespace SidsPS5
         /// Corre uma tarefa fora da thread da interface, com progresso na barra inferior. Só há uma de cada vez.
         /// Devolve true se correu bem; em caso de erro, mostra-o e devolve false. O utilizador pode cancelá-la.
         /// </summary>
-        public async Task<bool> Run(string title, Action<Report> work, string done = null)
+        public async Task<bool> Run(string title, Action<Report> work, string done = null, bool transfer = false)
         {
             if (!Idle) { Toast(T("Espera que a tarefa atual termine."), Tone.Warn); return false; }
             var focus = Keyboard.FocusedElement;
@@ -170,6 +171,8 @@ namespace SidsPS5
             JobBar.Visibility = Visibility.Collapsed;
             RefreshView();
             ReturnFocus(focus);
+            if (transfer && WindowState == WindowState.Minimized && Session.Store.Config.NotifyTransfers && !(error is OperationCanceledException))
+                NotifyTransfer(error == null);
             if (error == null) { if (done != null) Toast(done, Tone.Ok); }
             else if (error is OperationCanceledException) Toast(T("Cancelado."), Tone.Warn);
             else
@@ -180,6 +183,21 @@ namespace SidsPS5
             }
             TrimMemory();
             return error == null;
+        }
+
+        async void NotifyTransfer(bool ok)
+        {
+            try
+            {
+                using (var icon = new System.Windows.Forms.NotifyIcon { Icon = System.Drawing.SystemIcons.Application,
+                    Text = "sidsPS5", Visible = true })
+                {
+                    icon.ShowBalloonTip(5000, "sidsPS5", ok ? T("Transferência concluída.") : T("A transferência falhou."),
+                        ok ? System.Windows.Forms.ToolTipIcon.Info : System.Windows.Forms.ToolTipIcon.Warning);
+                    await Task.Delay(7000);
+                }
+            }
+            catch (Exception e) { Store.Log(Session.Store.Folder, e); }
         }
 
         void OnCancelJob(object sender, RoutedEventArgs e) { _cancelled = true; CancelJob.IsEnabled = false; }
@@ -226,6 +244,7 @@ namespace SidsPS5
         /// <summary>false se ainda não houver PS5: em vez de um aviso sem saída, leva a ligá-la.</summary>
         public async Task<bool> RequirePs5()
         {
+            if (Session.Store.Config.OfflineMode) { Toast(T("Desliga o modo offline nas Definições para usar a rede."), Tone.Warn); return false; }
             if (Session.Demo || !string.IsNullOrWhiteSpace(Session.Host)) return true;
             if (await Confirm(T("Liga primeiro a tua PS5"), T("Para enviar alguma coisa, a app precisa do IP da consola."), T("Ligar à PS5"))) Go(Page.Ps5);
             return false;

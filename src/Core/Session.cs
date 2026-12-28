@@ -33,6 +33,22 @@ namespace SidsPS5.Core
 
         public string Host => Store.Config.Ps5Ip;
 
+        public static string FreeSpace(FtpClient ftp, string path)
+        {
+            try
+            {
+                if (ftp.FreeBytes(path) is long bytes)
+                {
+                    var size = (double)bytes;
+                    var unit = 0;
+                    while (size >= 1024 && unit < 4) { unit++; size /= 1024; }
+                    return T("{0} livres", size.ToString("0.#", Current.Culture) + " " + new[] { "B", "KB", "MB", "GB", "TB" }[unit]);
+                }
+            }
+            catch (Ps5Exception) { } // A listagem continua disponível se o servidor não indicar o espaço.
+            return "";
+        }
+
         public bool IsFavorite(string id) => Store.Config.FavoriteTools.Contains(id);
 
         public void ToggleTool(string id)
@@ -45,7 +61,7 @@ namespace SidsPS5.Core
             Store.Config.FavoriteFolders.TryGetValue(Host, out var saved)
             ? saved.Where(ValidFolder).Distinct().ToList() : new List<string>();
 
-        static bool ValidFolder(string path) => path != null && path.StartsWith("/", StringComparison.Ordinal)
+        internal static bool ValidFolder(string path) => path != null && path.StartsWith("/", StringComparison.Ordinal)
             && !path.Any(char.IsControl) && (path == "/" || path.Substring(1).Split('/').All(p => p != "" && p != "." && p != ".."));
 
         public void ToggleFolder(string path)
@@ -64,6 +80,37 @@ namespace SidsPS5.Core
         static void Toggle(List<string> list, string key)
         {
             if (list.RemoveAll(s => s == key) == 0) list.Add(key);
+        }
+
+        public List<string> RecentFolders
+        {
+            get
+            {
+                lock (Store.Lock)
+                    return !Demo && !string.IsNullOrEmpty(Host) && Store.State.RecentFolders.TryGetValue(Host, out var saved)
+                        ? saved.Where(ValidFolder).Distinct().Take(5).ToList() : new List<string>();
+            }
+        }
+
+        public void RememberFolder(string path)
+        {
+            if (Demo || string.IsNullOrEmpty(Host) || !ValidFolder(path)) return;
+            var recent = RecentFolders;
+            if (recent.FirstOrDefault() == path) return;
+            recent.Remove(path);
+            recent.Insert(0, path);
+            Store.UpdateState(s => s.RecentFolders[Host] = recent.Take(5).ToList());
+        }
+
+        public void ToggleIgnored(ToolState item)
+        {
+            if (item?.Latest?.Available != true || item.Status != ToolStatus.Outdated) return;
+            Store.UpdateConfig(c =>
+            {
+                if (item.Ignored) c.IgnoredVersions.Remove(item.Tool.Id);
+                else c.IgnoredVersions[item.Tool.Id] = Downloads.VersionOf(item.Latest);
+            });
+            Refresh();
         }
 
         static Catalog LoadCatalog()
@@ -96,6 +143,9 @@ namespace SidsPS5.Core
                 var release = Store.Release(tool);
                 var asset = Releases.PickAsset(tool, release);
                 var state = Status.Evaluate(tool, release, scan, Store.State, Downloads.Find(Store, tool, release, asset));
+                state.Ignored = state.Status == ToolStatus.Outdated && release?.Available == true &&
+                    Store.Config.IgnoredVersions.TryGetValue(tool.Id, out var ignored) && ignored == Downloads.VersionOf(release);
+                if (state.Ignored) state.IsNew = false;
                 state.CategoryName = names[tool.Category];
                 state.Sent = !Demo && _sent.Contains(tool.Id) && state.Status != ToolStatus.Installed && state.Status != ToolStatus.Current;
                 return state;
@@ -107,9 +157,9 @@ namespace SidsPS5.Core
         // ---- versões ----------------------------------------------------------
 
         /// <summary>Uma data no futuro é de quando o relógio do PC estava errado: também está na hora.</summary>
-        public bool CheckIsDue =>
+        public bool CheckIsDue => !Store.Config.OfflineMode && (
             !DateTime.TryParse(Store.Releases.CheckedAt, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var last)
-            || last > DateTime.UtcNow || (DateTime.UtcNow - last).TotalHours > Math.Max(1, Store.Config.CheckHours);
+            || last > DateTime.UtcNow || (DateTime.UtcNow - last).TotalHours > Math.Max(1, Store.Config.CheckHours));
 
         public int CheckReleases(bool force, Report report)
         {
@@ -149,6 +199,7 @@ namespace SidsPS5.Core
         /// <summary>A ligação anterior só é substituída se a nova funcionar ou já receber payloads.</summary>
         public void SwitchTo(ConsoleProfile target, Report report)
         {
+            Store.Config.RequireOnline();
             var previous = new ConsoleProfile();
             Store.Config.CopyTo(previous);
             var another = previous.Ps5Ip != "" && previous.Ps5Ip != target.Ps5Ip;
@@ -213,6 +264,7 @@ namespace SidsPS5.Core
         /// <summary>A porta configurada ou, se o enabler mudou, outra porta de FTP conhecida.</summary>
         public int FindFtpPort()
         {
+            Store.Config.RequireOnline();
             var known = new[] { Store.Config.Ps5FtpPort }.Concat(Ports.Ftp).Where(p => p > 0).Distinct().ToList();
             var open = Network.OpenPorts(Host, known.Concat(Ports.Payload));
             if (known.Any(open.Contains)) return known.First(open.Contains);
@@ -230,6 +282,7 @@ namespace SidsPS5.Core
         /// <summary>Todas as ações sobre a consola passam por aqui primeiro.</summary>
         public void RequireReal()
         {
+            Store.Config.RequireOnline();
             if (Demo) throw new Ps5Exception(T("Estás na demonstração: nada é enviado para uma consola. Sai da demonstração para usar a tua PS5."));
             if (string.IsNullOrWhiteSpace(Host)) throw new Ps5Exception(T("Liga primeiro a tua PS5, no ecrã «A minha PS5»."));
         }

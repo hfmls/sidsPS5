@@ -125,7 +125,7 @@ namespace SidsPS5.Views
                 port = Payload.ChoosePort(name, Payload.IsElf(path), open);
             })) return;
             if (!await Confirm(name, $"{path}\n{Ui.Size(size)} · {PortText(port)}")) return;
-            await _shell.Run(T("A enviar {0}…", name), report => { Installer.SendFile(session, path, port, report); session.RescanAfterChange(report); }, T("Payload enviado."));
+            await _shell.Run(T("A enviar {0}…", name), report => { Installer.SendFile(session, path, port, report); session.RescanAfterChange(report); }, T("Payload enviado."), true);
         }
 
         async Task SendUri(string uri)
