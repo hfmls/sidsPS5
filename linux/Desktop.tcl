@@ -250,6 +250,12 @@ pack $d.language.l $d.language.c -side left
 $d.language.c current $language
 field $d.fw [tr {Firmware da PS5}] fw
 field $d.hours [tr {Horas entre verificações}] hours
+row $d.update
+ttk::checkbutton $d.update.auto -text [tr {Atualizar o sidsPS5 automaticamente}] -variable ::autoApp -command {act autoApp}
+pack $d.update.auto -side left -padx {0 18}
+button $d.update appUpdate [tr {Atualizar agora}]
+ttk::label $d.note -textvariable ::updateNote -wraplength 710
+pack $d.note -anchor w
 field $d.token [tr {Token do GitHub}] token *
 row $d.a
 button $d.a save [tr {Guardar}] Primary.TButton

@@ -28,10 +28,15 @@ namespace SidsPS5.Linux
                 using var scratch = check ? new ZipWorkspace() : null;
                 var data = scratch?.Folder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "sidsPS5");
                 Directory.CreateDirectory(data, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-                using var ui = new Tk();
-                var app = new Desktop(ui, data);
-                if (check) app.Test();
-                else app.Open();
+                AppUpdates updates;
+                using (var ui = new Tk())
+                {
+                    var app = new Desktop(ui, data);
+                    updates = app.Store.Updates;
+                    if (check) app.Test();
+                    else app.Open();
+                }
+                updates.Stop();
                 return 0;
             }
             catch (Exception e)
@@ -55,6 +60,7 @@ namespace SidsPS5.Linux
             Profiles();
             Set("fw", Store.Config.Ps5Firmware);
             Set("hours", Store.Config.CheckHours.ToString());
+            Set("autoApp", Store.Config.AutoUpdateApp ? "1" : "0");
             Set("token", Store.Config.GithubToken);
             Set("location", "sidsPS5 " + typeof(Desktop).Assembly.GetName().Version.ToString(3) + "   ·   " + Store.Folder);
             Set("folder", "/data");
@@ -68,6 +74,11 @@ namespace SidsPS5.Linux
             Refresh();
             if (Overview.Find("orion") == null || Eval("llength [.n.tools.list.t children {}]") == "0") throw new InvalidDataException();
             foreach (var page in new[] { "home", "tools", "ps", "files", "send", "settings" }) Eval($".n select .n.{page}; update");
+            Eval("set action {}; .n.settings.update.auto invoke");
+            if (Get("action") != "autoApp") throw new InvalidDataException();
+            Execute("autoApp");
+            Set("action", "");
+            if (new Store(Store.Folder).Config.AutoUpdateApp || Get("updateNote") == "") throw new InvalidDataException();
             Eval(".n.tools.list.t selection set orion; update");
             if (Get("description") != Overview.Find("orion").Tool.Desc) throw new InvalidDataException();
             Eval("after 100 {.d.f.actions.cancel invoke}");
@@ -98,15 +109,32 @@ namespace SidsPS5.Linux
 
         void Open()
         {
+            var store = Store;
+            Task check = null;
+            if (store.Updates.Due(store))
+                check = Task.Run(() => store.Updates.Check(store, true, (_, __) => { }));
             if (_session.CheckIsDue) Handle("refresh");
             while (true)
             {
-                if (Get("action") == "") Eval("vwait action");
+                if (check?.IsCompleted == true)
+                {
+                    check = null;
+                    UpdateStatus();
+                }
+                // A thread de trabalho nunca entra no Tcl. Só acordar o ciclo enquanto há uma verificação.
+                if (Get("action") == "") Eval(check == null ? "vwait action" :
+                    "set tick [after 500 {act tick}]; vwait action; after cancel $tick");
                 var action = Get("action");
                 Set("action", "");
                 if (action == "quit") break;
-                Handle(action);
+                if (action != "tick") Handle(action);
             }
+        }
+
+        void UpdateStatus()
+        {
+            Set("updateNote", Store.Updates.Message ?? T("As novas versões do GitHub ficam ativas na abertura seguinte."));
+            if (Store.Updates.Installed != null) Eval(".n.settings.update.appUpdate state disabled");
         }
 
         void Handle(string action)
@@ -165,6 +193,7 @@ namespace SidsPS5.Linux
 
         void Refresh()
         {
+            UpdateStatus();
             var scan = Overview.Scan;
             Set("status", _session.Demo ? T("Demonstração") : scan == null ? T("PS5 por ligar") : $"{scan.Host}   ·   {Overview.Firmware}");
             Set("demoLabel", _session.Demo ? T("Sair da demonstração") : T("Ver com dados de exemplo"));
@@ -221,6 +250,12 @@ namespace SidsPS5.Linux
                     Eval(".n select .n.tools; if {$selected ne {}} {.n.tools.list.t selection set $selected; .n.tools.list.t see $selected}");
                     break;
                 case "filter": Tools(); break;
+                case "autoApp":
+                    Store.UpdateConfig(c => c.AutoUpdateApp = Get("autoApp") == "1");
+                    break;
+                case "appUpdate":
+                    Work(r => Store.Updates.Check(Store, false, r));
+                    break;
                 case "demo":
                     if (_session.Demo) _session.StopDemo(); else _session.StartDemo();
                     ResetFiles();

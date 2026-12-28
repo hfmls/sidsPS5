@@ -14,9 +14,10 @@ namespace SidsPS5.Core
         const string UserAgent = "sidsPS5";
         const int MaxTextBytes = 16 * 1024 * 1024;
 
-        public static string GetText(string url, string accept = "*/*", string token = null, int timeout = 10000)
+        public static string GetText(string url, string accept = "*/*", string token = null, int timeout = 10000, bool allowRedirect = true)
         {
             var request = Create(url, "GET", timeout);
+            request.AllowAutoRedirect = allowRedirect;
             request.Accept = accept;
             if (!string.IsNullOrEmpty(token)) request.Headers[HttpRequestHeader.Authorization] = "Bearer " + token;
             return ReadText(request);
@@ -55,22 +56,27 @@ namespace SidsPS5.Core
             var temp = destination + ".part";
             try
             {
-                using (var response = Open(Create(url, "GET", 30000)))
-                using (var input = response.GetResponseStream())
                 using (var output = Streams.CreateLocal(temp))
-                {
-                    // Uma página em vez do ficheiro (aviso do site, portal do Wi-Fi) nunca pode seguir para a consola.
-                    if (response.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true)
-                        throw new IOException(T("o servidor enviou uma página em vez do ficheiro"));
-                    var expected = response.ContentLength;
-                    var total = Streams.Copy(input, output, done => progress?.Invoke(done, expected));
-                    if (total == 0 || expected > 0 && total != expected)
-                        throw new IOException(T("transferência incompleta ({0} de {1} bytes)", total, expected));
-                }
+                    DownloadTo(url, output, progress);
                 File.Delete(destination);
                 File.Move(temp, destination);
             }
             finally { File.Delete(temp); }
+        }
+
+        public static void DownloadTo(string url, Stream output, Action<long, long> progress)
+        {
+            using (var response = Open(Create(url, "GET", 30000)))
+            using (var input = response.GetResponseStream())
+            {
+                // Uma página em vez do ficheiro (aviso do site, portal do Wi-Fi) nunca pode seguir para a consola.
+                if (response.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true)
+                    throw new IOException(T("o servidor enviou uma página em vez do ficheiro"));
+                var expected = response.ContentLength;
+                var total = Streams.Copy(input, output, done => progress?.Invoke(done, expected));
+                if (total == 0 || expected > 0 && total != expected)
+                    throw new IOException(T("transferência incompleta ({0} de {1} bytes)", total, expected));
+            }
         }
 
         /// <summary>InvalidDataException: o servidor anunciou uma resposta comprimida que não o era.</summary>

@@ -34,6 +34,7 @@ namespace SidsPS5.Core
         public State State { get; }
         public ReleaseCache Releases { get; }
         public Scan LastScan { get; private set; }
+        public AppUpdates Updates { get; } = new AppUpdates();
 
         /// <summary>Pasta de dados: --data, ou userdata ao lado do .exe, ou %LOCALAPPDATA%.</summary>
         public static string DefaultFolder()

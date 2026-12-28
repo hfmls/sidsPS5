@@ -651,5 +651,12 @@
   "Atualizar em conjunto ({0})": "Actualizar juntas ({0})",
   "Atualizar {0} ferramentas?": "¿Actualizar {0} herramientas?",
   "Instalar ZIP…": "Instalar ZIP…",
-  "Repor ZIP anterior": "Restaurar ZIP anterior"
+  "Repor ZIP anterior": "Restaurar ZIP anterior",
+  "Atualizar o sidsPS5 automaticamente": "Actualizar sidsPS5 automáticamente",
+  "Atualizar agora": "Actualizar ahora",
+  "As novas versões do GitHub ficam ativas na abertura seguinte.": "Las nuevas versiones de GitHub se aplican al volver a abrir la aplicación.",
+  "O sidsPS5 está atualizado.": "sidsPS5 está actualizado.",
+  "O sidsPS5 {0} fica ativo quando voltares a abrir a app.": "sidsPS5 {0} se activará cuando vuelvas a abrir la aplicación.",
+  "Não consegui atualizar o sidsPS5. Tenta novamente ou descarrega a versão do GitHub.": "No se ha podido actualizar sidsPS5. Inténtalo de nuevo o descarga la versión de GitHub.",
+  "A atualização não passou na verificação. O sidsPS5 mantém a versão atual.": "La actualización no ha superado la verificación. sidsPS5 conserva la versión actual."
 }

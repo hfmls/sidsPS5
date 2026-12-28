@@ -52,6 +52,9 @@ namespace SidsPS5.Views
             Fill(Firmware, config.Ps5Firmware ?? "", ref _shownFirmware);
             Fill(Hours, Math.Max(1, config.CheckHours).ToString(), ref _shownHours);
             HoursUnit.Text = _shownHours == "1" ? T("hora") : T("horas");
+            AutoUpdate.IsChecked = config.AutoUpdateApp;
+            UpdateNow.Visibility = Store.Updates.Installed == null ? Visibility.Visible : Visibility.Collapsed;
+            Note(UpdateNote, Store.Updates.Message ?? T("As novas versões do GitHub ficam ativas na abertura seguinte."));
             var hasToken = !string.IsNullOrEmpty(config.GithubToken);
             Token.Visibility = hasToken ? Visibility.Collapsed : Visibility.Visible;
             RemoveToken.Visibility = hasToken ? Visibility.Visible : Visibility.Collapsed;
@@ -82,6 +85,14 @@ namespace SidsPS5.Views
         }
 
         // ---- preferências -----------------------------------------------------------
+
+        void OnAutoUpdate(object sender, RoutedEventArgs e) => Write(UpdateNote, c => c.AutoUpdateApp = AutoUpdate.IsChecked == true);
+
+        async void OnUpdateNow(object sender, RoutedEventArgs e)
+        {
+            if (await _shell.Run(T("A verificar…"), r => Store.Updates.Check(Store, false, r)))
+                _shell.Toast(Store.Updates.Message, Store.Updates.Installed != null ? Tone.Ok : Tone.Neutral);
+        }
 
         void OnLanguage(object sender, SelectionChangedEventArgs e)
         {

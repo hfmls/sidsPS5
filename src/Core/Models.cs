@@ -135,6 +135,7 @@ namespace SidsPS5.Core
         public List<ConsoleProfile> Profiles { get; set; } = new List<ConsoleProfile>();
         public string GithubToken { get; set; } = "";
         public int CheckHours { get; set; } = 6;
+        public bool AutoUpdateApp { get; set; } = true;
         /// <summary>Código do idioma (Lang.All); vazio segue o Windows.</summary>
         public string Language { get; set; } = "";
     }
@@ -168,6 +169,7 @@ namespace SidsPS5.Core
     {
         public Dictionary<string, Release> Repos { get; set; } = new Dictionary<string, Release>();
         public string CheckedAt { get; set; }
+        public string AppCheckedAt { get; set; }
     }
 
     class Release

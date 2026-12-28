@@ -17,8 +17,8 @@ You need a PS5 that already runs homebrew. The app reads the console over FTP, a
 ## Getting started
 
 1. Choose your download from the [latest release](https://github.com/hfmls/sidsPS5/releases/latest).
-   - **Windows 10 or 11** — put `sidsPS5.exe` in its own folder and open it.
-   - **Linux** — use `sidsPS5-linux-x64.tar.gz` for Intel/AMD or `sidsPS5-linux-arm64.tar.gz` for ARM64. Extract the archive and run the `sidsPS5` file inside. You need a graphical desktop with X11 or XWayland, glibc, ICU and Tk 8.6. On Debian 12, install Tk with `sudo apt install tk8.6`. The .NET runtime is included.
+   - **Windows 10 or 11** — put [`sidsPS5.exe`](https://github.com/hfmls/sidsPS5/releases/latest/download/sidsPS5.exe) in its own folder and open it.
+   - **Linux** — use [`sidsPS5-linux-x64.tar.gz`](https://github.com/hfmls/sidsPS5/releases/latest/download/sidsPS5-linux-x64.tar.gz) for Intel/AMD or [`sidsPS5-linux-arm64.tar.gz`](https://github.com/hfmls/sidsPS5/releases/latest/download/sidsPS5-linux-arm64.tar.gz) for ARM64. Extract the archive and run the `sidsPS5` file inside. You need a graphical desktop with X11 or XWayland, glibc, ICU and Tk 8.6. On Debian 12, install Tk with `sudo apt install tk8.6`. The .NET runtime is included.
 2. Connect the PS5 and the PC to the same network.
 3. Open the app, select **Connect to the PS5** and then **Search the network**, or type the console's IP address. You will find it on the PS5, in Settings > System > System Software > Console Information.
 4. **Home** now shows what needs your attention.
@@ -26,6 +26,14 @@ You need a PS5 that already runs homebrew. The app reads the console over FTP, a
 The first time, Windows may warn you that the publisher is unknown, because the file is not signed. Select **More info** and then **Run anyway**.
 
 No console at hand? Select **View with sample data**. Nothing is sent in that mode.
+
+## Updating sidsPS5
+
+**Coming from 0.0.3 or earlier?** Close the app and replace the executable once. Keep your data folder. On Linux, extract the package first.
+
+From 0.0.4, sidsPS5 checks for a stable GitHub release when you open it, with a default interval of six hours. It downloads the matching package and checks its size and SHA-256 against GitHub. Keep the app in a writable folder. Windows keeps one previous copy with the suffix `.sids.old`. Linux replaces the executable when you close the app. The update takes effect on the next launch without interrupting transfers.
+
+In **Settings**, you can change the interval, turn off **Update sidsPS5 automatically** or select **Update now**. Updating the desktop app leaves your console untouched.
 
 ## Install a homebrew ZIP
 

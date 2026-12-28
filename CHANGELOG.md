@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.4 (2026-12-28)
+
+- Added automatic updates for the Windows, Linux x64 and Linux ARM64 desktop apps. Download this release manually once to enable future updates.
+- Check the latest stable GitHub release on startup, verify the package size and SHA-256 and use the new version on the next launch.
+- Added controls in Settings to disable automatic app updates or update immediately.
+- Added direct download links for all three platforms to both guides.
+
 ## 0.0.3 (2026-12-28)
 
 - Added a graphical Linux edition for x64 and ARM64, alongside the Windows executable.

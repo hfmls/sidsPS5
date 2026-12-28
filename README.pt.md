@@ -17,8 +17,8 @@ Precisas de uma PS5 que já corra homebrew. A app lê a consola por FTP, e o nex
 ## Começar
 
 1. Escolhe o ficheiro para o teu sistema na [última versão](https://github.com/hfmls/sidsPS5/releases/latest).
-   - **Windows 10 ou 11** — coloca o `sidsPS5.exe` numa pasta só dele e abre-o.
-   - **Linux** — usa `sidsPS5-linux-x64.tar.gz` para Intel/AMD ou `sidsPS5-linux-arm64.tar.gz` para ARM64. Extrai o arquivo e executa o ficheiro `sidsPS5` que está lá dentro. Precisas de um ambiente gráfico com X11 ou XWayland, glibc, ICU e Tk 8.6. No Debian 12, podes instalar o Tk com `sudo apt install tk8.6`. O .NET já vem incluído.
+   - **Windows 10 ou 11** — coloca o [`sidsPS5.exe`](https://github.com/hfmls/sidsPS5/releases/latest/download/sidsPS5.exe) numa pasta só dele e abre-o.
+   - **Linux** — usa [`sidsPS5-linux-x64.tar.gz`](https://github.com/hfmls/sidsPS5/releases/latest/download/sidsPS5-linux-x64.tar.gz) para Intel/AMD ou [`sidsPS5-linux-arm64.tar.gz`](https://github.com/hfmls/sidsPS5/releases/latest/download/sidsPS5-linux-arm64.tar.gz) para ARM64. Extrai o arquivo e executa o ficheiro `sidsPS5` que está lá dentro. Precisas de um ambiente gráfico com X11 ou XWayland, glibc, ICU e Tk 8.6. No Debian 12, podes instalar o Tk com `sudo apt install tk8.6`. O .NET já vem incluído.
 2. Liga a PS5 e o PC à mesma rede.
 3. Abre a app, carrega em **Ligar à PS5** e depois em **Procurar na rede**, ou escreve o IP da consola. Está na PS5, em Definições → Sistema → Software do sistema → Informações da consola.
 4. O **Início** passa a mostrar o que precisa de atenção.
@@ -26,6 +26,14 @@ Precisas de uma PS5 que já corra homebrew. A app lê a consola por FTP, e o nex
 Na primeira vez, o Windows pode avisar que o editor é desconhecido, porque o ficheiro não está assinado. Carrega em **Mais informações** e depois em **Executar mesmo assim**.
 
 Sem consola à mão, carrega em **Ver com dados de exemplo**. Nesse modo nada é enviado.
+
+## Atualizar o sidsPS5
+
+**Tens a 0.0.3 ou uma versão anterior?** Fecha a app e substitui o executável uma vez. Mantém a pasta de dados. Em Linux, extrai primeiro o arquivo.
+
+A partir da 0.0.4, o sidsPS5 procura a última versão estável no GitHub ao abrir, por defeito de seis em seis horas. Descarrega o ficheiro para o teu sistema e confirma o tamanho e o SHA-256 indicados pelo GitHub. Guarda a app numa pasta com permissão de escrita. No Windows, fica uma cópia da versão anterior com o sufixo `.sids.old`. Em Linux, a troca do executável acontece ao fechar a app. A versão nova fica ativa na abertura seguinte, sem interromper transferências.
+
+Em **Definições**, podes mudar o intervalo, desligar **Atualizar o sidsPS5 automaticamente** ou escolher **Atualizar agora**. Atualizar a app no computador deixa a consola intacta.
 
 ## Instalar um ZIP de homebrew
 

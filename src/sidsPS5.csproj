@@ -4,7 +4,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>sidsPS5</AssemblyName>
     <RootNamespace>SidsPS5</RootNamespace>
-    <Version>0.0.3</Version>
+    <Version>0.0.4</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>sidsPS5</Product>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>

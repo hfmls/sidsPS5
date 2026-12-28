@@ -56,6 +56,17 @@
                     </DockPanel>
                     <DockPanel Style="{StaticResource Row}">
                         <StackPanel Style="{StaticResource Side}">
+                            <Button x:Name="UpdateNow" Content="{local:T 'Atualizar agora'}" Click="OnUpdateNow"
+                                    IsEnabled="{Binding Idle, RelativeSource={RelativeSource AncestorType=local:Shell}}" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <CheckBox x:Name="AutoUpdate" Content="{local:T 'Atualizar o sidsPS5 automaticamente'}"
+                                      Foreground="{StaticResource Text}" VerticalContentAlignment="Center" Click="OnAutoUpdate" />
+                            <TextBlock x:Name="UpdateNote" Style="{StaticResource Note}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Style="{StaticResource Row}">
+                        <StackPanel Style="{StaticResource Side}">
                             <PasswordBox x:Name="Token" Width="150" AutomationProperties.Name="{local:T 'Token do GitHub'}" AutomationProperties.HelpText="{Binding Text, ElementName=TokenNote}" LostFocus="OnFieldLeft" KeyDown="OnFieldKey" />
                             <Button x:Name="RemoveToken" Content="{local:T 'Remover'}" AutomationProperties.Name="{local:T 'Remover o token do GitHub'}" Click="OnRemoveToken" />
                         </StackPanel>

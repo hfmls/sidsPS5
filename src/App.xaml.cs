@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -35,7 +36,21 @@ namespace SidsPS5
 
             var window = new Shell(new Session(data));
             MainWindow = window;
+            var store = window.Session.Store;
+            Exit += (_, __) => store.Updates.Stop();
             window.Show();
+            if (store.Updates.Due(store)) CheckApp(store);
+        }
+
+        async void CheckApp(Store store)
+        {
+            await Task.Run(() => store.Updates.Check(store, true, (_, __) => { }));
+            // Uma mudança de idioma pode ter recriado a janela entretanto.
+            if (MainWindow is Shell active && active.IsLoaded)
+            {
+                if (active.Current == Page.Settings) active.RefreshView();
+                if (store.Updates.Installed != null) active.Toast(store.Updates.Message, Tone.Ok);
+            }
         }
 
         /// <summary>Com a janela aberta, um erro inesperado só dá um aviso. Se não abriu, ou se o erro se repete sem fim, a app diz porquê e fecha.</summary>
