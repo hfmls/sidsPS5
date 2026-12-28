@@ -10,6 +10,7 @@ A small Windows app that shows which homebrew you have on your PS5, tells you wh
 - **One file, no setup.** Nothing to install, no browser, nothing running in the background. Works on Windows 10 and 11.
 - **You stay in control.** Scanning only reads. Nothing is sent to the console until you confirm it.
 - **Six languages.** English, Português, Español, Français, Deutsch and Italiano.
+- **Open source.** Ideas, bug reports and pull requests are welcome.
 
 You need a PS5 that already runs homebrew. The app reads the console over FTP, and nexHEN and etaHEN include an FTP server. If your console has no FTP yet, the app can still send nexHEN to it.
 
@@ -40,8 +41,9 @@ No console at hand? Select **View with sample data**. Nothing is sent in that mo
 ## What to expect
 
 - **Each payload goes to the right port.** `.elf` files go to 9021 or, if it is closed, to 9020. `.bin` files go to 9020, and only go to 9021 if they really are ELF files.
-- **Every file you send is checked.** Its size on the console is compared with the original.
-- **Nothing is replaced by surprise.** Before sending, the app lists what is already there. Renaming and moving never replace anything, and deleting shows how much is inside before you confirm.
+- **Every file sent over FTP is checked.** Its size on the console is compared with the original.
+- **Nothing is replaced by surprise.** Before sending, the app warns you if something will be replaced. Renaming and moving never replace anything, and deleting shows how much is inside before you confirm.
+- **Payloads run until you restart the console.** Updating one sends the new version, but does not replace an older copy saved on the console, for example in Payload Manager. When the app finds one, it tells you where to update it.
 - **"Out of date" is only shown with proof.** When the installed version cannot be read, the app says so.
 - **Firmware matters.** Tell the app your firmware in Settings to see which exploits support it.
 
@@ -72,8 +74,12 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -NoTests   # the same, withou
 
 It is written in C# with WPF on .NET Framework 4.8, which ships with Windows, and uses no external libraries. Code comments are in Portuguese.
 
+## Contributing
+
+Ideas, bug reports and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how, and [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
+
 ## License
 
-© 2026 hfmls. The code is public so that anyone can read it. You may use the app for non-commercial purposes, but you may not modify it or redistribute it. See [LICENSE](LICENSE.md) (PolyForm Strict 1.0.0).
+© 2026 hfmls. sidsPS5 is free software under the [GNU General Public License v3.0](LICENSE): you may use, change and share it, as long as the versions you share stay under the same license and come with their source code. It comes with no warranty.
 
 This project is not affiliated with Sony Interactive Entertainment. PlayStation and PS5 are its trademarks. Each tool in the catalog belongs to its own authors: follow their instructions and warnings.

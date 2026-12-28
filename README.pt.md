@@ -10,6 +10,7 @@ App pequena para Windows que mostra o homebrew que tens na tua PS5, diz o que es
 - **Um só ficheiro.** Não precisa de instalação nem de browser e não deixa nada a correr em segundo plano. Funciona no Windows 10 e no Windows 11.
 - **És tu que mandas.** Analisar só lê. Nada é enviado para a consola sem confirmares.
 - **Seis idiomas.** English, Português, Español, Français, Deutsch e Italiano.
+- **Código aberto.** Ideias, relatos de erros e pull requests são bem-vindos.
 
 Precisas de uma PS5 que já corra homebrew. A app lê a consola por FTP, e o nexHEN e o etaHEN já trazem um servidor FTP. Se a tua consola ainda não tiver FTP, a app consegue enviar-lhe o nexHEN à mesma.
 
@@ -40,14 +41,15 @@ Sem consola à mão, carrega em **Ver com dados de exemplo**. Nesse modo nada é
 ## O que podes esperar
 
 - **Cada payload vai para a porta certa.** Os `.elf` vão para a 9021 ou, se ela estiver fechada, para a 9020. Os `.bin` vão para a 9020 e só vão para a 9021 se forem mesmo ficheiros ELF.
-- **Cada envio é confirmado.** O tamanho do ficheiro na consola é comparado com o original.
-- **Nada é substituído de surpresa.** Antes de enviar, a app diz o que já lá está. Mudar o nome e mover nunca substituem nada, e apagar mostra quanto está lá dentro antes de confirmares.
+- **Cada envio por FTP é confirmado.** O tamanho do ficheiro na consola é comparado com o original.
+- **Nada é substituído de surpresa.** Antes de enviar, a app avisa se alguma coisa vai ser substituída. Mudar o nome e mover nunca substituem nada, e apagar mostra quanto está lá dentro antes de confirmares.
+- **Os payloads correm até reiniciares a consola.** Atualizar um payload envia a versão nova, mas não substitui uma cópia antiga guardada na consola, por exemplo no Payload Manager. Quando a app encontra uma, diz-te onde a atualizar.
 - **«Desatualizado» só aparece com provas.** Quando não dá para ler a versão instalada, a app diz isso.
 - **O firmware conta.** Indica o teu nas Definições para veres que exploits o suportam.
 
 ## Os teus dados
 
-Fica tudo no teu PC, na pasta `userdata`, ao lado do `.exe`: definições, histórico, última análise e ficheiros descarregados. Se essa pasta não puder ser escrita, a app usa `%LOCALAPPDATA%\sidsPS5`.
+Fica tudo no teu PC, na pasta `userdata`, ao lado do `.exe`: definições, histórico, última análise e ficheiros descarregados. Se não for possível escrever nessa pasta, a app usa `%LOCALAPPDATA%\sidsPS5`.
 
 A palavra-passe do FTP e o token do GitHub (opcional) ficam lá guardados sem cifra.
 
@@ -72,8 +74,12 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -NoTests   # o mesmo, sem os 
 
 A app é C# com WPF sobre o .NET Framework 4.8, que já vem com o Windows, e não usa bibliotecas externas.
 
+## Contribuir
+
+Ideias, relatos de erros e pull requests são bem-vindos. O [CONTRIBUTING.md](CONTRIBUTING.md) explica como fazer e o [CHANGELOG.md](CHANGELOG.md) diz o que mudou em cada versão (ambos em inglês).
+
 ## Licença
 
-© 2026 hfmls. O código é público para qualquer pessoa o poder ler. Podes usar a app para fins não comerciais, mas não a podes alterar nem redistribuir. Vê a [LICENSE](LICENSE.md) (PolyForm Strict 1.0.0).
+© 2026 hfmls. O sidsPS5 é software livre, com a [GNU General Public License v3.0](LICENSE): podes usá-lo, alterá-lo e partilhá-lo, desde que as versões que partilhares mantenham a mesma licença e tragam o código. Não tem qualquer garantia.
 
 Este projeto não tem ligação à Sony Interactive Entertainment. PlayStation e PS5 são marcas dela. Cada ferramenta do catálogo pertence aos seus autores: segue as instruções e os avisos deles.

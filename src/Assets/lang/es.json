@@ -60,6 +60,8 @@
   "{0} não se instala diretamente na PS5. Descarrega o ficheiro e segue as instruções do projeto.": "{0} no se instala directamente en la PS5. Descarga el archivo y sigue las instrucciones del proyecto.",
   "A versão mais recente de {0} não traz um ficheiro para instalar na PS5. Vê a página do projeto.": "La última versión de {0} no incluye ningún archivo para instalar en la PS5. Consulta la página del proyecto.",
   "Fica a correr até reiniciares a consola.": "Seguirá activo hasta que reinicies la consola.",
+  "O Payload Manager tem guardada a versão {0}. Enviar a nova não muda essa cópia: atualiza-a também lá, ou volta a aparecer como desatualizada.": "Payload Manager tiene guardada la versión {0}. Enviar la nueva no cambia esa copia: actualízala también allí o volverá a aparecer como desactualizada.",
+  "A versão {0} está guardada na PS5, em {1}. Enviar a nova não muda esse ficheiro: troca-o em «Ficheiros», ou volta a aparecer como desatualizada.": "La versión {0} está guardada en la PS5, en {1}. Enviar la nueva no cambia ese archivo: reemplázalo en «Archivos» o volverá a aparecer como desactualizada.",
   "Destino: porta {0} ({1})": "Destino: puerto {0} ({1})",
   "{0} não é um pacote: para a PS5 só seguem ficheiros .pkg, .exfat ou .zip.": "{0} no es un paquete: a la PS5 solo se envían archivos .pkg, .exfat o .zip.",
   "O ShadowMount+ não está ativo: depois de copiado, tens de o instalar na PS5.": "ShadowMount+ no está activo: una vez copiado el paquete, tendrás que instalarlo en la PS5.",

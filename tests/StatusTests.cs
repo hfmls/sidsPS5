@@ -154,6 +154,39 @@ namespace SidsPS5.Tests
             Is(ToolStatus.Installed, null, Evaluate("websrv", WithPayloads("/data/pldmgr/payloads/repo/websrv@0a1b2c3d/payload.elf")));
         }
 
+        /// <summary>Um payload enviado corre em memória: sem esta explicação, a app dizia para atualizar o que já se tinha atualizado.</summary>
+        public void AnOldStoredPayloadSaysWhereToUpdateIt()
+        {
+            const string managed = "/data/pldmgr/payloads/repo/ps5debug-ng@0a1b2c3d/ps5debug-NG_1.3.4.elf", loose = "/data/payloads/elfldr_v0.27.elf";
+            var state = Evaluate("ps5debug-ng", WithPayloads(managed), Latest("v1.3.5"));
+            Is(ToolStatus.Outdated, "1.3.4", state);
+            Check.Equal(managed, state.OldCopy);
+            Check.True(state.Note.StartsWith("O Payload Manager tem guardada a versão 1.3.4."), state.Note);
+
+            state = Evaluate("elfldr", WithPayloads(loose), Latest("v0.28"));
+            Is(ToolStatus.Outdated, "0.27", state);
+            Check.True(state.OldCopy == loose && state.Note.StartsWith("A versão 0.27 está guardada na PS5, em " + loose), state.Note);
+
+            // A versão vem do serviço que está a correr, mas a cópia guardada também é antiga.
+            var running = WithPayloads("/data/pldmgr/payloads/repo/patchdl@0a1b2c3d/patchdl_0.3.17.elf");
+            running.VersionHints["patchdl"] = "0.3.18";
+            state = Evaluate("patchdl", running, Latest("v0.3.19"));
+            Is(ToolStatus.Outdated, "0.3.18", state);
+            Check.True(state.Note?.StartsWith("O Payload Manager tem guardada a versão 0.3.17.") == true, state.Note);
+
+            var updated = WithPayloads("/data/pldmgr/payloads/repo/patchdl@0a1b2c3d/patchdl_0.3.19.elf");
+            updated.VersionHints["patchdl"] = "0.3.18";
+
+            foreach (var fine in new[]
+            {
+                Evaluate("patchdl", updated, Latest("v0.3.19")),
+                Evaluate("elfldr", WithPayloads(loose), Latest("v0.27")),
+                Evaluate("elfldr", WithPayloads(loose, "/data/pldmgr/payloads/repo/elfldr@0a1b2c3d/elfldr_v0.28.elf"), Latest("v0.28")),
+                Evaluate("nexhen", new Scan { Nexhen = new Enabler { Present = true, VersionHint = "1.40" } }, Latest("v1.50")),
+                Evaluate("blackbox", WithPayloads("/data/pldmgr/payloads/local/blackbox/BlackBox-2.0.0.elf"), Latest("v2.2.0")),
+            }) Check.True(fine.OldCopy == null && fine.Note == null, $"{fine.Tool.Id}: {fine.Note}");
+        }
+
         // ---- serviços e nexHEN ----------------------------------------------------
 
         public void Port2121BelongsToNexhenWhenPresent()

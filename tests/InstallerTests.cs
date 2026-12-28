@@ -45,6 +45,25 @@ namespace SidsPS5.Tests
                 });
         }
 
+        /// <summary>O envio não toca no que está guardado na consola: quem confirma tem de o saber antes.</summary>
+        public void ThePlanSaysTheStoredCopyStaysOld()
+        {
+            using (var elfldr = new FakeListener())
+                WithPorts(new Dictionary<int, int> { [9021] = elfldr.Port }, () =>
+                {
+                    var tool = Release("ps5debug-ng", "1.3.5", "ps5debug-NG_1.3.5.elf", Elf);
+                    string Summary(string stored)
+                    {
+                        var path = "/data/pldmgr/payloads/repo/ps5debug-ng@0a1b2c3d/" + stored;
+                        _session.Store.SaveScan(new Scan { Data = { PayloadFiles = { new PayloadFile { Name = stored, Path = path } } } });
+                        _session.Refresh();
+                        return Installer.Plan(_session, tool).Summary;
+                    }
+                    Check.True(Summary("ps5debug-NG_1.3.4.elf").Contains("\n\nO Payload Manager tem guardada a versão 1.3.4."), "avisa que a cópia guardada fica antiga");
+                    Check.True(!Summary("ps5debug-NG_1.3.5.elf").Contains("tem guardada"), "com a cópia em dia não há nada a dizer");
+                });
+        }
+
         public void RecompStoreSendsTheInstallerAndNeverTheZip()
         {
             using (var elfldr = new FakeListener())

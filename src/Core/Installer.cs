@@ -68,7 +68,8 @@ namespace SidsPS5.Core
             if (tool.InstallKind == InstallKind.Payload)
             {
                 plan.Port = Payload.ChoosePort(asset.Name, null, OpenPorts(plan.Host, Ports.Payload));
-                warning = T("Fica a correr até reiniciares a consola.") + FirmwareWarning(tool, session.Overview.Firmware);
+                var state = session.Overview.Find(tool.Id);
+                warning = T("Fica a correr até reiniciares a consola.") + FirmwareWarning(tool, session.Overview.Firmware) + (state.OldCopy != null ? "\n\n" + state.Note : "");
                 destination = T("Destino: porta {0} ({1})", plan.Port, Ports.Name(plan.Port));
             }
             else

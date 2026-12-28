@@ -23,8 +23,10 @@ namespace SidsPS5.Core
         public string Version { get; set; }
         /// <summary>De onde vem a prova de instalação (caminho, porta, programa).</summary>
         public string Source { get; set; }
-        /// <summary>Explicação curta quando a versão não é comparável.</summary>
+        /// <summary>Explicação curta quando a versão não é comparável ou quando «Atualizar» não chega para a mudar.</summary>
         public string Note { get; set; }
+        /// <summary>Payload guardado na consola numa versão antiga: enviar o novo não lhe toca. null se não houver.</summary>
+        public string OldCopy { get; set; }
         public bool Running { get; set; }
         /// <summary>Não é precisa: outra ferramenta ativa já a inclui.</summary>
         public bool Covered { get; set; }
@@ -49,7 +51,7 @@ namespace SidsPS5.Core
     static class Status
     {
         const string NexhenId = "nexhen", EtahenId = "etahen", AutoloaderId = "webkit-autoloader";
-        const int VersionMarker = 90;
+        const int VersionMarker = 90, StoredPayload = 45;
         /// <summary>Cópias antigas e envios por acabar: nunca provam uma instalação.</summary>
         static readonly Regex Backup = new Regex(@"\.(bak|old|prev|part)$", RegexOptions.IgnoreCase);
         static readonly Regex FolderVersion = new Regex(@"-(\d+(?:\.\d+)+)(?:\.zip-app)?$", RegexOptions.IgnoreCase);
@@ -74,7 +76,14 @@ namespace SidsPS5.Core
                 IsNew = latest != null && latest.Available && !latest.IsCommit
                     && state.SeenVersions.TryGetValue(tool.Id, out var seen) && seen != latest.Tag,
             };
-            if (proofs.Count > 0) SetInstalledStatus(result, scan);
+            if (proofs.Count > 0)
+            {
+                SetInstalledStatus(result, scan);
+                // Mesmo quando a versão vem do serviço que está a correr, é a cópia guardada que pode voltar depois de reiniciar.
+                var stored = tool.VersionIgnore ? null : Best(proofs.Where(p => p.Rank == StoredPayload));
+                if (stored != null && result.Status == ToolStatus.Outdated && tool.InstallKind == InstallKind.Payload
+                    && IsNewer(Releases.ComparableVersion(latest), stored.Version)) ExplainOldCopy(result, stored);
+            }
             else
             {
                 result.Status = (tool.IsPc ? state.PcScanAt != null : scan != null) ? ToolStatus.NotInstalled : ToolStatus.Unknown;
@@ -101,6 +110,15 @@ namespace SidsPS5.Core
                 t.Status = same ? ToolStatus.Current : ToolStatus.Outdated;
                 if (same) t.Note = T("Mesmo ficheiro da última versão.");
             }
+        }
+
+        /// <summary>Um payload enviado corre em memória. O ficheiro guardado na consola fica como estava, e a análise seguinte volta a encontrá-lo.</summary>
+        static void ExplainOldCopy(ToolState t, Proof stored)
+        {
+            t.OldCopy = stored.Source;
+            t.Note = stored.Source.IndexOf("/pldmgr/", StringComparison.OrdinalIgnoreCase) >= 0
+                ? T("O Payload Manager tem guardada a versão {0}. Enviar a nova não muda essa cópia: atualiza-a também lá, ou volta a aparecer como desatualizada.", stored.Version)
+                : T("A versão {0} está guardada na PS5, em {1}. Enviar a nova não muda esse ficheiro: troca-o em «Ficheiros», ou volta a aparecer como desatualizada.", stored.Version, stored.Source);
         }
 
         /// <summary>Compara o tamanho do ficheiro na consola com o da release; null se não houver com que comparar.</summary>
@@ -163,7 +181,7 @@ namespace SidsPS5.Core
             foreach (var file in scan.Data.PayloadFiles.Where(f => IsPayload(tool, f)))
             {
                 var version = VersionInName(tool, file.Name);
-                yield return new Proof(version != null ? 45 : 20, version, file.Path);
+                yield return new Proof(version != null ? StoredPayload : 20, version, file.Path);
             }
             if (ServiceActive(tool, scan)) yield return new Proof(30, null, T("Serviço na porta {0}", tool.ServicePort));
             if (Covers(tool.IncludedIn, scan)) yield return new Proof(10, null, "/data/nexHEN");
