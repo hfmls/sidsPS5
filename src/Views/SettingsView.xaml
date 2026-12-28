@@ -101,6 +101,8 @@
                             <TextBlock Text="{local:T 'O que descarregaste e o que a app guarda neste PC.'}" Style="{StaticResource Note}" />
                         </StackPanel>
                     </DockPanel>
+                    <Button Content="{local:T 'Limpar downloads antigos…'}" Click="OnCleanup" Style="{StaticResource Link}"
+                            HorizontalAlignment="Left" Margin="-6,0,0,6" IsEnabled="{Binding Idle, RelativeSource={RelativeSource AncestorType=local:Shell}}" />
                     <DockPanel x:Name="DemoRow" Style="{StaticResource Row}">
                         <StackPanel Style="{StaticResource Side}">
                             <Button Content="{local:T 'Experimentar'}" Click="OnDemo" IsEnabled="{Binding Idle, RelativeSource={RelativeSource AncestorType=local:Shell}}" />

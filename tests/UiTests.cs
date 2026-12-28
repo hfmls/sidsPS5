@@ -530,6 +530,58 @@ namespace SidsPS5.Tests
         }
 
         /// <summary>Um ecrã com um texto mal traduzido ou grande demais só se nota nesse idioma.</summary>
+        public void HomeShowsOnlyTheNewScanChanges()
+        {
+            _session.Store.SaveScan(new Scan { Host = "one" });
+            _session.Store.SaveScan(new Scan { Host = "one", Apps = { new InstalledApp { Tid = "test", Name = "Example" } } });
+            _session.Refresh();
+            using (var app = new AppWindow(_session))
+            {
+                app.Click("Changes");
+                app.Wait(() => app.DialogOpen, "abrir alterações");
+                Check.True(app.Dialog.Contains("Novos") && app.Dialog.Contains("Example"), "mostra a aplicação nova");
+                app.Answer("DialogOk");
+            }
+        }
+
+        public void OldDownloadsRequireConfirmation()
+        {
+            var store = _session.Store;
+            var tool = _session.Overview.Find("orion").Tool;
+            var folder = Path.Combine(store.Downloads, tool.Id);
+            Directory.CreateDirectory(folder);
+            var path = Path.Combine(folder, "old.zip");
+            File.WriteAllText(path, "old");
+            File.WriteAllText(Downloads.VersionsFile(folder), "{\"old.zip\":\"v1.0\"}");
+            store.UpdateReleases(cache => cache.Repos[tool.ReleaseKey] = new Release { Tag = "v2.0" });
+            using (var app = new AppWindow(_session))
+            {
+                app.Click("NavSettings");
+                app.Click("Limpar downloads antigos…");
+                app.Wait(() => app.DialogOpen, "rever downloads");
+                Check.True(app.Dialog.Contains("old.zip") && app.Dialog.Contains("3 B"), "mostra nome e tamanho");
+                app.Answer("DialogCancel");
+                Check.True(File.Exists(path), "cancelar mantém o ficheiro");
+                app.Click("Limpar downloads antigos…");
+                app.Answer("DialogOk");
+                app.Wait(() => !File.Exists(path), "limpar após confirmar");
+            }
+        }
+
+        public void FavoriteMovesToTopAndKeepsSelection()
+        {
+            using (var app = new AppWindow(_session))
+            {
+                app.Click("NavTools");
+                app.Choose("List", (ToolRow row) => row.State.Tool.Id == "orion");
+                app.Click("Favorite");
+                Check.Equal("orion", app.Items("List", (ToolRow row) => row.State.Tool.Id).First());
+                Check.True(new Session(_session.Store.Folder).IsFavorite("orion"), "favorito guardado");
+                app.Click("Favorite");
+                Check.True(!_session.IsFavorite("orion"), "retirar a mesma ferramenta");
+            }
+        }
+
         public void EveryPageFitsInEveryLanguage()
         {
             try

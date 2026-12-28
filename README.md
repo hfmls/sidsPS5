@@ -35,6 +35,13 @@ From 0.0.4, sidsPS5 checks for a stable GitHub release when you open it, with a 
 
 In **Settings**, you can change the interval, turn off **Update sidsPS5 automatically** or select **Update now**. Updating the desktop app leaves your console untouched.
 
+## Favorites, scan changes and cleanup
+
+- **Tools** — Select a tool and click the star or **Add to favorites** to pin it at the top. Click again to unpin it.
+- **Files** — Open a folder and use the star or **Favorites** menu to save it or jump to a saved path. Each console IP has its own shortcuts.
+- **Home → What changed** — Compare two consecutive complete scans of the same console. See new or missing items, version changes and payload size changes. An unplugged drive can make an item disappear from a scan.
+- **Settings → Clear old downloads…** — Review the file names and space you can recover before confirming. This only removes older downloads tracked by sidsPS5 on this computer. Current downloads, backup ZIPs and console files stay in place.
+
 ## Install a homebrew ZIP
 
 Choose **Tools → Install ZIP…** and select one archive. For ORION Media Center, you can also select ORION directly in the catalog after checking for updates. Confirm the destination before sending. With ShadowMount+ running, the app should appear on the PS5 home screen.

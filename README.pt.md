@@ -35,6 +35,13 @@ A partir da 0.0.4, o sidsPS5 procura a última versão estável no GitHub ao abr
 
 Em **Definições**, podes mudar o intervalo, desligar **Atualizar o sidsPS5 automaticamente** ou escolher **Atualizar agora**. Atualizar a app no computador deixa a consola intacta.
 
+## Favoritos, alterações e limpeza
+
+- **Ferramentas** — Escolhe uma ferramenta e usa a estrela ou **Adicionar aos favoritos** para a fixar no topo. Carrega outra vez para a retirar.
+- **Ficheiros** — Abre uma pasta e usa a estrela ou o menu **Favoritos** para a guardar ou saltar para outra. Cada IP de consola tem os seus atalhos.
+- **Início → O que mudou** — Compara duas análises completas seguidas da mesma consola. Vê o que apareceu ou deixou de aparecer, mudanças de versão e alterações no tamanho dos payloads. Desligar um disco pode fazer desaparecer itens da análise.
+- **Definições → Limpar downloads antigos…** — Revê os nomes dos ficheiros e o espaço a recuperar antes de confirmares. A limpeza só remove versões antigas que o sidsPS5 registou neste computador. Mantém as versões atuais, as cópias de segurança em ZIP e todos os ficheiros da consola.
+
 ## Instalar um ZIP de homebrew
 
 Em **Ferramentas → Instalar ZIP…**, escolhe um arquivo. Para o ORION Media Center, também podes verificar as versões e escolher o ORION no catálogo. Confirma o destino antes de enviar. Com o ShadowMount+ ativo, a app deve aparecer no menu da PS5.

@@ -44,6 +44,8 @@ namespace SidsPS5.Views
             ShowTimes();
             MainAction.Content = o.Scan == null ? T("Ligar à PS5") : T("Verificar agora");
             TryDemo.Visibility = o.Scan == null ? Visibility.Visible : Visibility.Collapsed;
+            Changes.Visibility = o.Scan?.Changes == null ? Visibility.Collapsed : Visibility.Visible;
+            Changes.Content = T("O que mudou ({0})", o.Scan?.Changes?.Count ?? 0);
 
             Fill(AttentionBox, Attention, o.Scan == null ? new List<Row>() : attention);
             var count = UpdateQueue.Candidates(_shell.Session).Count();
@@ -89,6 +91,12 @@ namespace SidsPS5.Views
             if (!await _shell.Confirm(queue.Title, queue.Summary, T("Atualizar"))) return;
             if (await _shell.Run(T("Atualizar"), report => result = queue.Run(_shell.Session, report)))
                 await _shell.Show(T("Atualizações"), result, T("Fechar"));
+        }
+
+        async void OnChanges(object sender, RoutedEventArgs e)
+        {
+            var changes = _shell.Session.Overview.Scan?.Changes;
+            if (changes != null) await _shell.Show(T("O que mudou"), changes.Summary(), T("Fechar"));
         }
 
         void OnOpenTool(object sender, RoutedEventArgs e) => _shell.Go(Page.Tools, ((Row)((FrameworkElement)sender).DataContext).Tool.Tool.Id);

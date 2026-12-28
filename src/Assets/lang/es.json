@@ -658,5 +658,19 @@
   "O sidsPS5 está atualizado.": "sidsPS5 está actualizado.",
   "O sidsPS5 {0} fica ativo quando voltares a abrir a app.": "sidsPS5 {0} se activará cuando vuelvas a abrir la aplicación.",
   "Não consegui atualizar o sidsPS5. Tenta novamente ou descarrega a versão do GitHub.": "No se ha podido actualizar sidsPS5. Inténtalo de nuevo o descarga la versión de GitHub.",
-  "A atualização não passou na verificação. O sidsPS5 mantém a versão atual.": "La actualización no ha superado la verificación. sidsPS5 conserva la versión actual."
+  "A atualização não passou na verificação. O sidsPS5 mantém a versão atual.": "La actualización no ha superado la verificación. sidsPS5 conserva la versión actual.",
+  "Não há downloads antigos para limpar.": "No hay descargas antiguas para borrar.",
+  "Apagar {0} ficheiros antigos deste computador ({1})? As versões atuais e as cópias de segurança ficam guardadas.": "¿Eliminar {0} archivos antiguos de este equipo ({1})? Se conservarán las versiones actuales y las copias de seguridad.",
+  "Libertaste {0}.": "Has liberado {0}.",
+  "Alguns ficheiros mudaram ou estão em uso e foram mantidos.": "Se han conservado algunos archivos que cambiaron o están en uso.",
+  "Sem alterações desde a análise anterior.": "Sin cambios desde el último análisis.",
+  "Novos": "Nuevos",
+  "Alterados": "Modificados",
+  "Já não aparecem": "Ya no se detectan",
+  "Remover dos favoritos": "Quitar de favoritos",
+  "Adicionar aos favoritos": "Añadir a favoritos",
+  "O que mudou ({0})": "Qué ha cambiado ({0})",
+  "O que mudou": "Qué ha cambiado",
+  "Limpar downloads antigos…": "Borrar descargas antiguas…",
+  "Favoritos": "Favoritos"
 }

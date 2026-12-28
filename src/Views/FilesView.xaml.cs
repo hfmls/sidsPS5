@@ -154,6 +154,7 @@ namespace SidsPS5.Views
         void ShowFolderState()
         {
             Crumbs.ItemsSource = Crumb.For(_folder);
+            FolderStar.Content = _shell.Session.FolderFavorites.Contains(_folder) ? "\uE735" : "\uE734";
             SendBox.IsEnabled = CanSend;
             SendBox.ToolTip = CanSend ? null : T("Abre primeiro uma pasta");
             var rows = Rows;
@@ -175,6 +176,39 @@ namespace SidsPS5.Views
                 files == 0 ? null : files == 1 ? T("1 ficheiro") : T("{0} ficheiros", files),
             };
             return string.Join(", ", counts.Where(c => c != null));
+        }
+
+        void OnFavorites(object sender, RoutedEventArgs e)
+        {
+            var session = _shell.Session;
+            var host = session.Host;
+            var current = _folder;
+            var menu = new ContextMenu { PlacementTarget = (Button)sender, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+            var favorites = session.FolderFavorites;
+            var toggle = new MenuItem { Header = favorites.Contains(current) ? T("Remover dos favoritos") : T("Adicionar aos favoritos"),
+                IsEnabled = current != null && !_loading };
+            void Toggle(string path)
+            {
+                if (host != session.Host) return;
+                try { session.ToggleFolder(path); ShowFolderState(); }
+                catch (Ps5Exception error) { _shell.Toast(error.Message, Tone.Bad); }
+            }
+            toggle.Click += (_, __) => Toggle(current);
+            menu.Items.Add(toggle);
+            if (favorites.Count != 0) menu.Items.Add(new Separator());
+            var remove = new MenuItem { Header = T("Remover dos favoritos") };
+            foreach (var path in favorites)
+            {
+                var open = new MenuItem { Header = new TextBlock { Text = path }, IsChecked = path == current };
+                open.Click += async (_, __) => { if (host == session.Host) await Browse(path, true); };
+                menu.Items.Add(open);
+                if (path == current) continue;
+                var forget = new MenuItem { Header = new TextBlock { Text = path } };
+                forget.Click += (_, __) => Toggle(path);
+                remove.Items.Add(forget);
+            }
+            if (remove.HasItems) { menu.Items.Add(new Separator()); menu.Items.Add(remove); }
+            menu.IsOpen = true;
         }
 
         async void OnCrumb(object sender, RoutedEventArgs e) => await Browse(((Crumb)((FrameworkElement)sender).DataContext).Path, true);

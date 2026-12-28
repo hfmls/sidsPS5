@@ -65,7 +65,15 @@ namespace SidsPS5.Core
             lock (Lock) return Releases.Repos.TryGetValue(tool.ReleaseKey ?? "", out var release) ? release : null;
         }
 
-        public void SaveScan(Scan scan) { lock (Lock) { LastScan = scan; SaveIfFree("ps5_scan", scan); } }
+        public void SaveScan(Scan scan)
+        {
+            lock (Lock)
+            {
+                if (scan != null && scan != LastScan) scan.Changes = ScanChanges.Compare(LastScan, scan);
+                LastScan = scan;
+                SaveIfFree("ps5_scan", scan);
+            }
+        }
 
         public void AddHistory(HistoryEntry entry) => UpdateState(s =>
         {

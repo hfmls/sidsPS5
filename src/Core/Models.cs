@@ -132,6 +132,8 @@ namespace SidsPS5.Core
 
     class Config : ConsoleProfile
     {
+        public List<string> FavoriteTools { get; set; } = new List<string>();
+        public Dictionary<string, List<string>> FavoriteFolders { get; set; } = new Dictionary<string, List<string>>();
         public List<ConsoleProfile> Profiles { get; set; } = new List<ConsoleProfile>();
         public string GithubToken { get; set; } = "";
         public int CheckHours { get; set; } = 6;
@@ -202,6 +204,7 @@ namespace SidsPS5.Core
 
     class Scan
     {
+        public ScanChanges Changes { get; set; }
         public bool Demo { get; set; }
         public string Host { get; set; }
         public int Port { get; set; }

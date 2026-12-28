@@ -207,6 +207,17 @@ namespace SidsPS5.Views
             finally { ReportButtons.IsEnabled = true; }
         }
 
+        async void OnCleanup(object sender, RoutedEventArgs e)
+        {
+            var title = T("Limpar downloads antigos…");
+            DownloadCleanup plan = null;
+            if (!await _shell.Run(title, r => plan = DownloadCleanup.Preview(_shell.Session))) return;
+            if (plan.Count == 0) { _shell.Toast(plan.Summary, Tone.Neutral); return; }
+            if (!await _shell.Confirm(title, plan.Summary, T("Apagar"))) return;
+            string result = null;
+            if (await _shell.Run(title, r => result = plan.Apply(_shell.Session))) _shell.Toast(result, Tone.Ok);
+        }
+
         void OnOpenData(object sender, RoutedEventArgs e) => Ui.OpenExternal(Store.Folder);
 
         void OnOpenDownloads(object sender, RoutedEventArgs e)

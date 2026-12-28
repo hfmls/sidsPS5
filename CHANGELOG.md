@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.5 (2026-12-28)
+
+- Pin favorite tools at the top of the catalog and save folder shortcuts for each console IP.
+- See what changed between consecutive scans of the same console, including version changes, new or missing items and changes in payload size.
+- Preview old desktop downloads and the space they take up before clearing them. Current versions and backup ZIPs are kept.
+
 ## 0.0.4 (2026-12-28)
 
 - Added automatic updates for the Windows, Linux x64 and Linux ARM64 desktop apps. Download this release manually once to enable future updates.

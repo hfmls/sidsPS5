@@ -33,6 +33,39 @@ namespace SidsPS5.Core
 
         public string Host => Store.Config.Ps5Ip;
 
+        public bool IsFavorite(string id) => Store.Config.FavoriteTools.Contains(id);
+
+        public void ToggleTool(string id)
+        {
+            if (Overview.Find(id) == null) return;
+            Store.UpdateConfig(c => Toggle(c.FavoriteTools, id));
+        }
+
+        public List<string> FolderFavorites => !Demo && !string.IsNullOrEmpty(Host) &&
+            Store.Config.FavoriteFolders.TryGetValue(Host, out var saved)
+            ? saved.Where(ValidFolder).Distinct().ToList() : new List<string>();
+
+        static bool ValidFolder(string path) => path != null && path.StartsWith("/", StringComparison.Ordinal)
+            && !path.Any(char.IsControl) && (path == "/" || path.Substring(1).Split('/').All(p => p != "" && p != "." && p != ".."));
+
+        public void ToggleFolder(string path)
+        {
+            RequireReal();
+            if (!ValidFolder(path)) throw new Ps5Exception(T("Abre primeiro uma pasta"));
+            Store.UpdateConfig(c =>
+            {
+                var folders = FolderFavorites;
+                Toggle(folders, path);
+                if (folders.Count == 0) c.FavoriteFolders.Remove(Host);
+                else c.FavoriteFolders[Host] = folders;
+            });
+        }
+
+        static void Toggle(List<string> list, string key)
+        {
+            if (list.RemoveAll(s => s == key) == 0) list.Add(key);
+        }
+
         static Catalog LoadCatalog()
         {
             var catalog = Json.Read<Catalog>(Store.Resource("catalog.json"));

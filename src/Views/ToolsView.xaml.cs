@@ -34,8 +34,10 @@ namespace SidsPS5.Views
             var categories = shell.Session.Catalog.Categories;
             CategoryBox.ItemsSource = new[] { _anyCategory }.Concat(categories).ToList();
             CategoryBox.SelectedIndex = 0;
-            _rows = shell.Session.Overview.Tools.OrderByDescending(t => t.Tool.IsCore).ThenBy(t => categories.FindIndex(c => c.Id == t.Tool.Category)).Select(t => new ToolRow(t)).ToList();
+            _rows = shell.Session.Overview.Tools.OrderByDescending(t => t.Tool.IsCore).ThenBy(t => categories.FindIndex(c => c.Id == t.Tool.Category)).Select((t, i) => new ToolRow(t, i)).ToList();
             _view = new ListCollectionView(_rows) { Filter = row => _visible.Contains((ToolRow)row) };
+            _view.SortDescriptions.Add(new SortDescription(nameof(ToolRow.Favorite), ListSortDirection.Descending));
+            _view.SortDescriptions.Add(new SortDescription(nameof(ToolRow.Position), ListSortDirection.Ascending));
             _view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ToolRow.Group)));
             List.ItemsSource = _view;
             _busy = false;
@@ -44,7 +46,11 @@ namespace SidsPS5.Views
         public void Refresh()
         {
             var overview = _shell.Session.Overview;
-            foreach (var row in _rows) row.Update(overview.Find(row.State.Tool.Id), overview.Firmware);
+            foreach (var row in _rows)
+            {
+                row.Favorite = _shell.Session.IsFavorite(row.State.Tool.Id);
+                row.Update(overview.Find(row.State.Tool.Id), overview.Firmware);
+            }
             // A ferramenta aberta fica à vista mesmo que já não cumpra o filtro (por exemplo, acabou de ser atualizada).
             ApplyFilter(_shown);
         }
@@ -88,7 +94,7 @@ namespace SidsPS5.Views
                 : _shell.Session.Overview.Scan == null ? T("Liga a tua PS5 para veres o que tens instalado.") : T("Não há nada desatualizado.");
             Detail.Visibility = visible.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
             if (visible.Count == 0) return;
-            Select(visible.Contains(_shown) ? _shown : _rows.First(visible.Contains));
+            Select(visible.Contains(_shown) ? _shown : (ToolRow)_view.GetItemAt(0));
             if (keep == null) List.ScrollIntoView(_shown);
         }
 
@@ -110,6 +116,18 @@ namespace SidsPS5.Views
         }
 
         // ---- ferramenta escolhida -----------------------------------------------------
+
+        void OnFavorite(object sender, RoutedEventArgs e)
+        {
+            try { _shell.Session.ToggleTool(_shown.State.Tool.Id); }
+            catch (Ps5Exception error) { _shell.Toast(error.Message, Tone.Bad); return; }
+            _shown.Favorite = !_shown.Favorite;
+            _busy = true;
+            _view.Refresh();
+            _busy = false;
+            Select(_shown);
+            List.ScrollIntoView(_shown);
+        }
 
         void Select(ToolRow row)
         {
@@ -198,11 +216,12 @@ namespace SidsPS5.Views
     {
         readonly string _searchText;
 
-        public ToolRow(ToolState state)
+        public ToolRow(ToolState state, int position)
         {
+            Position = position;
             State = state;
             var t = state.Tool;
-            Group = t.IsCore ? T("Essenciais") : state.CategoryName;
+            _group = t.IsCore ? T("Essenciais") : state.CategoryName;
             _searchText = string.Join(" ", new[] { t.Name, t.Desc, t.Repo, t.Id, state.CategoryName }.Concat(t.Aliases));
         }
 
@@ -213,7 +232,10 @@ namespace SidsPS5.Views
         /// <summary>null quando não se sabe o firmware da consola ou o que a ferramenta suporta.</summary>
         public bool? Compatible => Versions.SupportsFirmware(State.Tool, Firmware);
 
-        public string Group { get; }
+        readonly string _group;
+        public int Position { get; }
+        public bool Favorite { get; set; }
+        public string Group => Favorite ? T("Favoritos") : _group;
         public string Name => State.Tool.Name;
         // Sem releases só há commits: a data diz mais do que o código do commit.
         public string Version => State.Version == null && State.Latest?.IsCommit == true ? T("última: {0}", Ui.Day(State.Latest.Date)) : Ui.VersionText(State);
@@ -260,6 +282,8 @@ namespace SidsPS5.Views
         }
 
         public string Name => _tool.Name;
+        public string Star => _row.Favorite ? "\uE735" : "\uE734";
+        public string FavoriteLabel => _row.Favorite ? T("Remover dos favoritos") : T("Adicionar aos favoritos");
         public string Status => _state.Running ? T("{0}, a correr agora", _row.Status) : _row.Status;
         public Tone Tone => _row.Tone;
         public string Kind => $" · {_state.CategoryName}" + (_tool.Category == "pc" ? "" : $" · {_tool.Platform}");

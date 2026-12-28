@@ -108,14 +108,14 @@ namespace SidsPS5.Core
 
         static string PathFor(Store store, Tool tool, Asset asset) => Path.Combine(store.Downloads, tool.Id, SafeName(asset.Name));
 
-        static string VersionsFile(string folder) => Path.Combine(folder, ".versions.json");
+        internal static string VersionsFile(string folder) => Path.Combine(folder, ".versions.json");
 
         /// <summary>Uma tag sem número («latest», «preview») é reutilizada em cada publicação: só a data as distingue.</summary>
         static string VersionOf(Release release) =>
             release.Tag.Any(char.IsDigit) ? release.Tag : $"{release.Tag} {release.Date}".Trim();
 
         /// <summary>Versão de cada ficheiro da pasta. Se não for legível, os ficheiros voltam a ser descarregados.</summary>
-        static Dictionary<string, string> ReadVersions(string folder)
+        internal static Dictionary<string, string> ReadVersions(string folder)
         {
             try
             {

@@ -72,6 +72,8 @@
                     <Button Content="{local:T 'Dados'}" Tag="/data" ToolTip="/data" Style="{StaticResource Shortcut}" Click="OnShortcut" />
                     <Button Content="{local:T 'Homebrew'}" Tag="/data/homebrew" ToolTip="/data/homebrew" Style="{StaticResource Shortcut}" Click="OnShortcut" />
                     <Button Content="{local:T 'USB'}" Tag="/mnt/usb0" ToolTip="/mnt/usb0" Style="{StaticResource Shortcut}" Click="OnShortcut" />
+                    <Button x:Name="FolderStar" Content="&#xE734;" ToolTip="{local:T 'Favoritos'}" AutomationProperties.Name="{local:T 'Favoritos'}"
+                            Style="{StaticResource IconButton}" Margin="6,0,0,0" Click="OnFavorites" />
                     <Button Content="&#xE72C;" ToolTip="{local:T 'Atualizar (F5)'}" AutomationProperties.Name="{local:T 'Atualizar a pasta'}" Style="{StaticResource IconButton}" Margin="6,0,0,0" Click="OnReload" />
                 </StackPanel>
             </Grid>

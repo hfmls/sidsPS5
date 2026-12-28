@@ -13,6 +13,15 @@ namespace SidsPS5.Linux
         List<RemoteItem> _files = new List<RemoteItem>();
         string _fileHost;
 
+        void FolderMenu()
+        {
+            var folders = _session.FolderFavorites;
+            Set("bookmarks", "");
+            foreach (var path in folders) { Set("item", path); Eval("lappend bookmarks $item"); }
+            Set("toggleFolder", folders.Contains(Get("folder")) ? T("Remover dos favoritos") : T("Adicionar aos favoritos"));
+            Eval("folderMenu");
+        }
+
         void ResetFiles()
         {
             _fileHost = null;
@@ -21,6 +30,7 @@ namespace SidsPS5.Linux
             Set("folder", "/data");
             Set("listed", "0");
             Set("moving", "");
+            FolderMenu();
             Eval("fileActions");
         }
 
@@ -32,6 +42,7 @@ namespace SidsPS5.Linux
             _files = files;
             Set("listed", "1");
             Set("folder", folder);
+            FolderMenu();
             Clear(FileList);
             for (int i = 0; i < files.Count; i++)
             {
@@ -49,6 +60,16 @@ namespace SidsPS5.Linux
             var folder = Get("folder");
             switch (action)
             {
+                case "toggleFolder":
+                    if (_fileHost == _session.Host) { _session.ToggleFolder(folder); FolderMenu(); }
+                    return;
+                case "bookmark": case "forgetFolder":
+                    if (int.TryParse(Get("chosen"), out var index) && _session.FolderFavorites.ElementAtOrDefault(index) is string path)
+                    {
+                        if (action == "bookmark") Browse(path);
+                        else { _session.ToggleFolder(path); FolderMenu(); }
+                    }
+                    return;
                 case "installZip":
                     var zip = Eval("tk_getOpenFile -filetypes {{{ZIP} {.zip .ZIP}}}");
                     if (zip != "") LocalZip(zip, Path.GetFileName(zip));

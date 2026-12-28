@@ -141,6 +141,7 @@ button $h.a connect [tr {Ligar à PS5}] Primary.TButton
 button $h.a check [tr {Verificar agora}]
 button $h.a batch [tr {Atualizações}]
 button $h.a demo [tr {Ver com dados de exemplo}]
+ttk::button $h.changes -textvariable changes -command {act changes}
 gridlist $h.list [dict create tool [list [tr {Ferramenta}] 260] has [list [tr {Tens}] 140] version [list [tr {Última}] 140] state [list [tr {Estado}] 170]]
 bind $h.list.t <Double-1> {act details}
 
@@ -152,6 +153,7 @@ pack $t.a.label $t.a.filter -side left -padx {0 12}
 bind $t.a.filter <KeyRelease> {act filter}
 button $t.a refresh [tr {Verificar agora}]
 button $t.a installZip [tr {Instalar ZIP…}]
+button $t.a favorite [tr {Adicionar aos favoritos}]
 gridlist $t.list [dict create tool [list [tr {Ferramenta}] 230] cat [list [tr {Categoria}] 165] version [list [tr {Última}] 120] state [list [tr {Estado}] 155]]
 bind $t.list.t <<TreeviewSelect>> {describe}
 ttk::label $t.desc -textvariable description -wraplength 760 -justify left
@@ -166,7 +168,10 @@ proc describe {} {
     set id [selectRow .n.tools.list.t]
     set ::description ""
     foreach b {install download how notes restore} {.n.tools.b.$b state disabled}
+    .n.tools.a.favorite state disabled
     if {$id eq ""} return
+    .n.tools.a.favorite state !disabled
+    .n.tools.a.favorite configure -text $::favoriteLabel($id)
     set ::description $::desc($id)
     foreach b {how notes} {.n.tools.b.$b state !disabled}
     if {$::hasfile($id)} {.n.tools.b.download state !disabled}
@@ -200,8 +205,32 @@ button $f.a homebrew [tr {Homebrew}]
 button $f.a reload [tr {Atualizar a pasta}]
 button $f.a upload [tr {Enviar ficheiros…}] Primary.TButton
 button $f.a folder [tr {Enviar pasta…}]
-ttk::label $f.path -textvariable folder
-pack $f.path -anchor w -pady 6
+row $f.nav
+ttk::menubutton $f.nav.star -text [tr {Favoritos}] -menu $f.nav.star.m
+menu $f.nav.star.m -tearoff 0
+menu $f.nav.star.m.remove -tearoff 0
+ttk::label $f.nav.path -textvariable folder
+pack $f.nav.star $f.nav.path -side left -padx {0 10}
+proc folderMenu {} {
+    set m .n.files.nav.star.m
+    $m delete 0 end
+    $m.remove delete 0 end
+    $m add command -label $::toggleFolder -command {act toggleFolder} -state [expr {$::listed ? "normal" : "disabled"}]
+    if {[llength $::bookmarks]} {$m add separator}
+    set i 0
+    foreach name $::bookmarks {
+        $m add command -label $name -command [list chooseFolder bookmark $i]
+        if {!$::listed || $name ne $::folder} {
+            $m.remove add command -label $name -command [list chooseFolder forgetFolder $i]
+        }
+        incr i
+    }
+    if {[$m.remove index end] ne "none"} {
+        $m add separator
+        $m add cascade -label [tr {Remover dos favoritos}] -menu $m.remove
+    }
+}
+proc chooseFolder {action i} {set ::chosen $i; act $action}
 gridlist $f.list [dict create name [list [tr {Nome}] 480] size [list [tr {Tamanho}] 150]]
 bind $f.list.t <Double-1> {act open}
 bind $f.list.t <Return> {act open}
@@ -259,6 +288,7 @@ pack $d.note -anchor w
 field $d.token [tr {Token do GitHub}] token *
 row $d.a
 button $d.a save [tr {Guardar}] Primary.TButton
+button $d.a cleanup [tr {Limpar downloads antigos…}]
 ttk::label $d.path -textvariable location -wraplength 740
 pack $d.path -anchor w -pady 20
 set search ""

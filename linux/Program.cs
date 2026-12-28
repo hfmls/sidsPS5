@@ -81,10 +81,27 @@ namespace SidsPS5.Linux
             if (new Store(Store.Folder).Config.AutoUpdateApp || Get("updateNote") == "") throw new InvalidDataException();
             Eval(".n.tools.list.t selection set orion; update");
             if (Get("description") != Overview.Find("orion").Tool.Desc) throw new InvalidDataException();
+            Execute("favorite");
+            if (Eval("lindex [.n.tools.list.t children {}] 0") != "orion" || !_session.IsFavorite("orion")) throw new InvalidDataException();
+            Execute("favorite");
+            if (_session.IsFavorite("orion")) throw new InvalidDataException();
             Eval("after 100 {.d.f.actions.cancel invoke}");
             if (Confirm("sidsPS5", "ZIP", T("Instalar"))) throw new InvalidDataException();
             Work(r => { r(50, "sidsPS5"); _session.SaveProfile("demo", new ConsoleProfile { Ps5Ip = "127.0.0.1" }); });
             if (new Store(Store.Folder).Config.Profiles.Count != 1) throw new InvalidDataException();
+            _session.StopDemo();
+            Store.UpdateConfig(c => c.Ps5Ip = "127.0.0.1");
+            _session.ToggleFolder("/data/test [1]");
+            Store.SaveScan(new Scan { Host = _session.Host });
+            Store.SaveScan(new Scan { Host = _session.Host, Apps = { new InstalledApp { Tid = "test" } } });
+            _session.Refresh();
+            Refresh();
+            if (Eval("lindex $bookmarks 0") != "/data/test [1]" || Overview.Scan.Changes?.Count != 1 ||
+                DownloadCleanup.Preview(_session).Count != 0) throw new InvalidDataException();
+            Eval("set action {}; .n.files.nav.star.m.remove invoke 0");
+            if (Get("action") != "forgetFolder") throw new InvalidDataException();
+            Execute("forgetFolder");
+            if (_session.FolderFavorites.Count != 0) throw new InvalidDataException();
             Console.WriteLine($"sidsPS5 {RuntimeInformation.ProcessArchitecture} · Tk {Eval("package present Tk")} · OK");
         }
 
@@ -195,6 +212,9 @@ namespace SidsPS5.Linux
         {
             UpdateStatus();
             var scan = Overview.Scan;
+            Set("changes", T("O que mudou ({0})", scan?.Changes?.Count ?? 0));
+            Eval(scan?.Changes == null ? "pack forget .n.home.changes" : "pack .n.home.changes -before .n.home.list -anchor w");
+            FolderMenu();
             Set("status", _session.Demo ? T("Demonstração") : scan == null ? T("PS5 por ligar") : $"{scan.Host}   ·   {Overview.Firmware}");
             Set("demoLabel", _session.Demo ? T("Sair da demonstração") : T("Ver com dados de exemplo"));
             Eval(".n.home.a.demo configure -text $demoLabel");
@@ -222,11 +242,13 @@ namespace SidsPS5.Linux
         {
             var selected = Selected(".n.tools.list.t");
             Clear(".n.tools.list.t");
-            foreach (var t in Overview.Tools)
+            foreach (var t in Overview.Tools.OrderByDescending(t => _session.IsFavorite(t.Tool.Id)))
             {
                 var id = t.Tool.Id;
                 if (!(t.Tool.Name + " " + t.CategoryName + " " + t.Tool.ZipTitleId).Contains(Get("search"), StringComparison.OrdinalIgnoreCase)) continue;
-                Add(".n.tools.list.t", id, t.Tool.Name, t.CategoryName, t.Latest?.Tag, Status.StatusText(t));
+                var favorite = _session.IsFavorite(id);
+                Add(".n.tools.list.t", id, (favorite ? "★  " : "") + t.Tool.Name, t.CategoryName, t.Latest?.Tag, Status.StatusText(t));
+                _ui.Set("favoriteLabel", favorite ? T("Remover dos favoritos") : T("Adicionar aos favoritos"), id);
                 _ui.Set("desc", t.Tool.Desc, id);
                 _ui.Set("caninstall", t.CanInstall && !t.Covered && !_session.Demo ? "1" : "0", id);
                 _ui.Set("hasfile", t.Asset != null ? "1" : "0", id);
@@ -250,6 +272,21 @@ namespace SidsPS5.Linux
                     Eval(".n select .n.tools; if {$selected ne {}} {.n.tools.list.t selection set $selected; .n.tools.list.t see $selected}");
                     break;
                 case "filter": Tools(); break;
+                case "favorite":
+                    if (tool != null) { _session.ToggleTool(tool.Tool.Id); Tools(); }
+                    break;
+                case "changes":
+                    if (Overview.Scan?.Changes is ScanChanges changes) Show(changes.Summary(), T("O que mudou"));
+                    break;
+                case "cleanup":
+                    DownloadCleanup cleanup = null;
+                    Work(r => cleanup = DownloadCleanup.Preview(_session));
+                    if (cleanup.Count == 0) { Show(cleanup.Summary); break; }
+                    if (!Confirm(T("Limpar downloads antigos…"), cleanup.Summary, T("Apagar"))) break;
+                    string cleaned = null;
+                    Work(r => cleaned = cleanup.Apply(_session));
+                    Show(cleaned);
+                    break;
                 case "autoApp":
                     Store.UpdateConfig(c => c.AutoUpdateApp = Get("autoApp") == "1");
                     break;

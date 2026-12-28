@@ -658,5 +658,19 @@
   "O sidsPS5 está atualizado.": "sidsPS5 is up to date.",
   "O sidsPS5 {0} fica ativo quando voltares a abrir a app.": "sidsPS5 {0} will be ready the next time you open the app.",
   "Não consegui atualizar o sidsPS5. Tenta novamente ou descarrega a versão do GitHub.": "Could not update sidsPS5. Try again or download the release from GitHub.",
-  "A atualização não passou na verificação. O sidsPS5 mantém a versão atual.": "Update verification failed. sidsPS5 kept the current version."
+  "A atualização não passou na verificação. O sidsPS5 mantém a versão atual.": "Update verification failed. sidsPS5 kept the current version.",
+  "Não há downloads antigos para limpar.": "There are no old downloads to clear.",
+  "Apagar {0} ficheiros antigos deste computador ({1})? As versões atuais e as cópias de segurança ficam guardadas.": "Delete {0} old files from this computer ({1})? Current versions and backups will be kept.",
+  "Libertaste {0}.": "Freed {0}.",
+  "Alguns ficheiros mudaram ou estão em uso e foram mantidos.": "Some files changed or are in use and were kept.",
+  "Sem alterações desde a análise anterior.": "No changes since the last scan.",
+  "Novos": "New",
+  "Alterados": "Changed",
+  "Já não aparecem": "No longer detected",
+  "Remover dos favoritos": "Remove from favorites",
+  "Adicionar aos favoritos": "Add to favorites",
+  "O que mudou ({0})": "What changed ({0})",
+  "O que mudou": "What changed",
+  "Limpar downloads antigos…": "Clear old downloads…",
+  "Favoritos": "Favorites"
 }
