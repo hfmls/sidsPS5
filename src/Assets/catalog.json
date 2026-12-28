@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-26",
+  "updated": "2026-12-28",
   "categories": [
     {
       "id": "jailbreak",
@@ -403,6 +403,25 @@
       "notes": "Nunca uses o Payload Manager com o blackbox.elf."
     },
     {
+      "id": "orion",
+      "name": "ORION Media Center",
+      "platform": "PS5",
+      "category": "gestor",
+      "repo": "XeN-Made/Orion-Media-Center",
+      "official": true,
+      "tier": "extra",
+      "zip_title_id": "PPSA99062",
+      "desc": "Reúne jogos, homebrew, emuladores e multimédia numa biblioteca com capas e favoritos.",
+      "asset": {
+        "payload": "^PPSA99062\\.zip$"
+      },
+      "aliases": [
+        "orion media center",
+        "ppsa99061"
+      ],
+      "install": "O sidsPS5 extrai o ZIP e envia a pasta da app para /data/homebrew. Precisas do ShadowMount+ para a abrir."
+    },
+    {
       "id": "patchdl",
       "name": "PatchDL",
       "platform": "PS5",
@@ -516,6 +535,7 @@
     },
     {
       "id": "prosperostore",
+      "zip_title_id": "PPSA99000",
       "name": "ProsperoStore",
       "platform": "PS5",
       "category": "loja",
@@ -524,7 +544,7 @@
       "tier": "extra",
       "desc": "Loja de homebrew do ProsperoStore.net: instala, atualiza e remove apps com um botão.",
       "asset": {
-        "payload": "PPSA99000\\.zip$"
+        "payload": "^PPSA99000\\.zip$"
       },
       "aliases": [
         "prosperostore",
@@ -537,7 +557,7 @@
           "regex": "v?([0-9][0-9A-Za-z._-]*)"
         }
       ],
-      "install": "Instala o PPSA99000.zip com o BlackBox ou o Itemzflow, ou usa o instalador indicado no README.",
+      "install": "O sidsPS5 extrai o ZIP e envia a pasta da app para /data/homebrew. Precisas do ShadowMount+ para a abrir.",
       "file_version": "prosperostore[-_ ]?v?([0-9]+(?:\\.[0-9]+)+)"
     },
     {
@@ -572,6 +592,7 @@
     },
     {
       "id": "orbit-store",
+      "zip_title_id": "PPSA99177",
       "name": "Orbit Store",
       "platform": "PS5",
       "category": "loja",
@@ -580,7 +601,7 @@
       "tier": "extra",
       "desc": "Loja e gestor de downloads, com controlo pelo telemóvel e o Orbit Zero para PC.",
       "asset": {
-        "payload": "PPSA99177\\.zip$"
+        "payload": "^PPSA99177\\.zip$"
       },
       "aliases": [
         "orbit store",
@@ -589,10 +610,11 @@
         "ppsa99177"
       ],
       "version_ignore": true,
-      "install": "Instala o PPSA99177 (.zip ou .ffpkg) na PS5 ou usa o Orbit Zero no PC."
+      "install": "O sidsPS5 extrai o ZIP e envia a pasta da app para /data/homebrew. Precisas do ShadowMount+ para a abrir."
     },
     {
       "id": "psxs5",
+      "zip_title_id": "PPSA97510",
       "name": "PSXS5",
       "platform": "PS5",
       "category": "emu",
@@ -601,7 +623,7 @@
       "tier": "extra",
       "desc": "Emulador de PlayStation 1 com RetroAchievements, cheats e capas.",
       "asset": {
-        "payload": "PSXS5-v.*\\.zip$"
+        "payload": "^PSXS5-v[0-9.]+\\.zip$"
       },
       "aliases": [
         "psxs5",
@@ -612,6 +634,7 @@
     },
     {
       "id": "porpoise",
+      "zip_title_id": "PPSA99764",
       "name": "Porpoise",
       "platform": "PS5",
       "category": "emu",
@@ -620,17 +643,18 @@
       "tier": "extra",
       "desc": "Emulador de GameCube e Wii, baseado no Dolphin, com capas e cheats.",
       "asset": {
-        "payload": "Porpoise-[0-9.]+\\.zip$"
+        "payload": "^Porpoise-[0-9.]+\\.zip$"
       },
       "aliases": [
         "porpoise",
         "ppsa99764"
       ],
       "version_ignore": true,
-      "install": "Instala o ZIP como app homebrew, seguindo o README."
+      "install": "O sidsPS5 extrai o ZIP e envia a pasta da app para /data/homebrew. Precisas do ShadowMount+ para a abrir."
     },
     {
       "id": "playtendoh",
+      "zip_title_id": "PPSA99360",
       "name": "PlayTendoh",
       "platform": "PS5",
       "category": "emu",
@@ -639,17 +663,18 @@
       "tier": "extra",
       "desc": "Junta emuladores de Wii U, 3DS, DS, Switch, GameCube, Wii e outros num só menu.",
       "asset": {
-        "payload": "ES-DE-PS5\\.zip$"
+        "payload": "^(ES-DE-PS5|PS5-ECAM-v[0-9.]+)\\.zip$"
       },
       "aliases": [
         "playtendoh",
         "ppsa99360",
         "es-de"
       ],
-      "install": "Instala o ZIP seguindo as instruções do projeto."
+      "install": "O sidsPS5 extrai o ZIP e envia a pasta da app para /data/homebrew. Precisas do ShadowMount+ para a abrir."
     },
     {
       "id": "mariachii",
+      "zip_title_id": "PPSA99021",
       "name": "Mariachii",
       "platform": "PS5",
       "category": "emu",
@@ -658,7 +683,7 @@
       "tier": "",
       "desc": "Emulador de Nintendo Switch 2, feito de raiz e ainda em fase alfa.",
       "asset": {
-        "payload": "PPSA99021\\.zip$"
+        "payload": "^PPSA99021\\.zip$"
       },
       "aliases": [
         "mariachii",
@@ -668,6 +693,7 @@
     },
     {
       "id": "xpsemu",
+      "zip_title_id": "PPSA97358",
       "name": "XPSemu",
       "platform": "PS5",
       "category": "emu",
@@ -676,7 +702,7 @@
       "tier": "",
       "desc": "Emulador da Xbox original, ainda em fase alfa.",
       "asset": {
-        "payload": "PPSA97358\\.zip$"
+        "payload": "^PPSA97358\\.zip$"
       },
       "aliases": [
         "xpsemu",
@@ -687,6 +713,7 @@
     },
     {
       "id": "ps5x360",
+      "zip_title_id": "PPSA50011",
       "name": "PS5X360",
       "platform": "PS5",
       "category": "emu",
@@ -695,7 +722,7 @@
       "tier": "",
       "desc": "Emulador experimental de Xbox 360, baseado no Xenia Canary.",
       "asset": {
-        "payload": "PPSA50011\\.zip$"
+        "payload": "^PPSA50011\\.zip$"
       },
       "aliases": [
         "ps5x360",
@@ -706,6 +733,7 @@
     },
     {
       "id": "eglantine",
+      "zip_title_id": "PPSA98515",
       "name": "EglantinePS5",
       "platform": "PS5",
       "category": "emu",
@@ -714,7 +742,7 @@
       "tier": "",
       "desc": "Adaptação muito experimental de um emulador de Nintendo Switch 2.",
       "asset": {
-        "payload": "EglantinePS5-v.*\\.zip$"
+        "payload": "^EglantinePS5-v[0-9.]+\\.zip$"
       },
       "aliases": [
         "eglantine",

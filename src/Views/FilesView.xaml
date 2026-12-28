@@ -46,7 +46,7 @@
                     <StackPanel Orientation="Horizontal" IsEnabled="{Binding Idle, RelativeSource={RelativeSource AncestorType=local:Shell}}">
                         <Button Content="{local:T 'Nova pasta'}" Click="OnNewFolder" />
                         <Button Content="{local:T 'Enviar pasta…'}" Margin="8,0,0,0" Click="OnSendFolder" />
-                        <Button Content="{local:T 'Enviar ficheiros…'}" Style="{StaticResource Primary}" Margin="8,0,0,0" Click="OnSendFiles" />
+                        <Button Content="{local:T 'Enviar ficheiros…'}" ToolTip="{local:T 'Escolhe um ZIP de homebrew para instalar a app.'}" Style="{StaticResource Primary}" Margin="8,0,0,0" Click="OnSendFiles" />
                     </StackPanel>
                 </ContentControl>
             </Grid>

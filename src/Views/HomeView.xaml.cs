@@ -46,6 +46,9 @@ namespace SidsPS5.Views
             TryDemo.Visibility = o.Scan == null ? Visibility.Visible : Visibility.Collapsed;
 
             Fill(AttentionBox, Attention, o.Scan == null ? new List<Row>() : attention);
+            var count = UpdateQueue.Candidates(_shell.Session).Count();
+            UpdateAll.Content = T("Atualizar em conjunto ({0})", count);
+            UpdateAll.Visibility = count > 1 && !_shell.Session.Demo ? Visibility.Visible : Visibility.Collapsed;
             Fill(EssentialsBox, Essentials, essentials);
             Fill(NewBox, News, _allNews ? news : news.Take(MaxNews).ToList());
             MoreNews.Content = T("Ver todas ({0})", news.Count);
@@ -77,6 +80,16 @@ namespace SidsPS5.Views
         }
 
         async void OnToolAction(object sender, RoutedEventArgs e) => await Actions.RunMain(_shell, ((Row)((FrameworkElement)sender).DataContext).Tool);
+
+        async void OnUpdateAll(object sender, RoutedEventArgs e)
+        {
+            UpdateQueue queue = null;
+            string result = null;
+            if (!await _shell.Run(T("A verificar…"), report => queue = UpdateQueue.Prepare(_shell.Session, report))) return;
+            if (!await _shell.Confirm(queue.Title, queue.Summary, T("Atualizar"))) return;
+            if (await _shell.Run(T("Atualizar"), report => result = queue.Run(_shell.Session, report)))
+                await _shell.Show(T("Atualizações"), result, T("Fechar"));
+        }
 
         void OnOpenTool(object sender, RoutedEventArgs e) => _shell.Go(Page.Tools, ((Row)((FrameworkElement)sender).DataContext).Tool.Tool.Id);
 

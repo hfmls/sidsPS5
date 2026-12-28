@@ -215,6 +215,8 @@ namespace SidsPS5.Views
         async Task Send(string[] items)
         {
             var here = (_host, _folder);
+            if (items.Length == 1 && items[0].EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && File.Exists(items[0])
+                && await OfferZip(items[0], null)) return;
             TransferPlan plan = null;
             if (!await _shell.Run(T("A preparar o envio…"), report =>
             {
@@ -271,10 +273,44 @@ namespace SidsPS5.Views
 
         // ---- correr e instalar -----------------------------------------------------------------------
 
+        /// <summary>false para continuar com o envio normal do ZIP, sem extrair.</summary>
+        async Task<bool> OfferZip(string path, Row remote)
+        {
+            var name = remote?.Name ?? Path.GetFileName(path);
+            var host = _host;
+            InstallPlan plan = null;
+            if (!await _shell.Run(T("A preparar {0}…", name), report =>
+            {
+                if (remote != null)
+                {
+                    using (var ftp = Connect(host))
+                        ftp.Download(remote.Path, path, done => report(remote.Bytes > 0 ? (int)Math.Min(100, 100 * done / remote.Bytes) : 0,
+                            T("A descarregar {0}… {1}", name, Ui.Size(done))));
+                }
+                plan = Installer.PlanZip(_shell.Session, path, name);
+                if (plan == null && remote != null) throw HomebrewZip.Invalid();
+            })) return true;
+            if (plan == null) return false;
+            var answer = await _shell.Choose(T("Instalar {0}?", name), plan.Summary, T("Instalar"),
+                remote == null ? T("Só enviar o ZIP") : null, plan.Details);
+            if (answer == Choice.Other) return false;
+            if (answer == Choice.Yes)
+            {
+                await Actions.RunPlan(_shell, plan);
+                if (_shell.Current == Page.Files && Connected && _host == host && _folder != null) await Browse(_folder, true);
+            }
+            return true;
+        }
+
         /// <summary>Corre um payload ou instala um pacote que já está na consola.</summary>
         async Task RunOnConsole(Row row)
         {
             var session = _shell.Session;
+            if (row.IsZip)
+            {
+                using (var temp = new ZipWorkspace()) await OfferZip(Path.Combine(temp.Folder, "app.zip"), row);
+                return;
+            }
             if (row.IsPackage)
             {
                 if (!await _shell.Confirm(T("Instalar {0}?", row.Name), T("O ShadowMount+ instala-o na PS5 em {0}, a partir de onde está.", _host), T("Instalar"), row.Path)) return;

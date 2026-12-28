@@ -93,8 +93,10 @@ namespace SidsPS5.Core
 
         static void AnswerAtOnce(Socket socket)
         {
+#if NETFRAMEWORK
             try { socket.IOControl(SetInitialRto, NoSynRetries, null); }
             catch (SocketException) { } // Um Windows sem esta opção só demora mais a responder.
+#endif
         }
 
         /// <summary>Uma recusa imediata sai do TcpClient como exceção síncrona; aqui fica sempre dentro da Task.</summary>

@@ -162,6 +162,7 @@ namespace SidsPS5.Tests
             readonly StreamWriter _writer;
             TcpListener _data;
             string _renameFrom;
+            int _offset;
 
             public Session(FakePs5 ps5, StreamWriter writer) { _ps5 = ps5; _writer = writer; }
 
@@ -192,6 +193,7 @@ namespace SidsPS5.Tests
                     case "USER": return Reply("331 Password required");
                     case "PASS": return Reply(_ps5.RefuseAnonymousPassword && argument != "" ? "530 Login incorrect" : "230 Logged in");
                     case "TYPE": return Reply("200 OK");
+                    case "REST": _offset = int.Parse(argument); return Reply("350 Restart position accepted");
                     case "PASV": return OpenPassive();
                     case "SIZE": return File.Exists(path) ? Reply("213 " + _ps5.Read(path).Length) : NotFound();
                     case "CWD": return Directory.Exists(path) ? Reply("250 OK") : NotFound();
@@ -260,15 +262,19 @@ namespace SidsPS5.Tests
             bool Send(byte[] content, bool cut)
             {
                 Reply("150 Opening data connection");
+                var start = _offset;
+                _offset = 0;
                 using (var data = _data.AcceptTcpClient())
-                    data.GetStream().Write(content, 0, cut ? content.Length / 2 : content.Length);
+                    data.GetStream().Write(content, start, (content.Length - start) / (cut ? 2 : 1));
                 return !cut && Reply("226 Transfer complete");
             }
 
             bool Receive(string path, bool cut)
             {
-                using (var file = File.Create(path))
+                using (var file = _offset == 0 ? File.Create(path) : File.OpenWrite(path))
                 {
+                    file.Position = _offset;
+                    _offset = 0;
                     Reply("150 Opening data connection");
                     using (var data = _data.AcceptTcpClient())
                     {

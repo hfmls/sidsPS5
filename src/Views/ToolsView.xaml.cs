@@ -130,6 +130,7 @@ namespace SidsPS5.Views
 
         void ShowDetail(ToolRow row)
         {
+            RestoreZip.Visibility = Downloads.PreviousZip(_shell.Session.Store, row.State.Tool) == null ? Visibility.Collapsed : Visibility.Visible;
             Detail.DataContext = new ToolDetail(row, _shell.Session.Host);
             if (row == _shown && row.State.Latest == _filesOf) return;
             // Só muda com a ferramenta ou com a release: assim o foco e a posição não se perdem ao atualizar.
@@ -156,6 +157,30 @@ namespace SidsPS5.Views
         }
 
         async void OnMainAction(object sender, RoutedEventArgs e) => await Actions.RunMain(_shell, _shown.State);
+
+        async void OnInstallZip(object sender, RoutedEventArgs e)
+        {
+            if (!await _shell.RequirePs5()) return;
+            var dialog = new Microsoft.Win32.OpenFileDialog { Title = T("Instalar ZIP…"), Filter = "ZIP (*.zip)|*.zip" };
+            if (dialog.ShowDialog(_shell) != true) return;
+            await InstallZip(dialog.FileName);
+        }
+
+        async void OnRestoreZip(object sender, RoutedEventArgs e)
+        {
+            var tool = _shown.State.Tool;
+            if (await _shell.RequirePs5() && Downloads.PreviousZip(_shell.Session.Store, tool) is string path) await InstallZip(path, tool.ZipTitleId);
+        }
+
+        async Task InstallZip(string path, string expected = null)
+        {
+            var name = System.IO.Path.GetFileName(path);
+            InstallPlan plan = null;
+            if (!await _shell.Run(T("A preparar {0}…", name), _ =>
+                plan = Installer.PlanZip(_shell.Session, path, name, expected) ?? throw HomebrewZip.Invalid())) return;
+            if (await _shell.Confirm(T("Instalar {0}?", name), plan.Summary, T("Instalar"), plan.Details))
+                await Actions.RunPlan(_shell, plan);
+        }
 
         async void OnDownloadFile(object sender, RoutedEventArgs e) => await Actions.Download(_shell, _shown.State, FileOf(sender));
 

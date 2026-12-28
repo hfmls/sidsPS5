@@ -26,6 +26,11 @@
                 <TextBlock Text="{local:T 'Escreve o IP da consola ou deixa a app procurá-la. Só lê: não altera nada na consola.'}" Style="{StaticResource Quiet}" Margin="0,4,0,24" />
 
                 <StackPanel KeyDown="OnFormKey">
+                    <DockPanel Margin="0,0,0,14" IsEnabled="{Binding Idle, RelativeSource={RelativeSource AncestorType=local:Shell}}">
+                        <Button Content="{local:T 'Guardar perfil…'}" Click="OnSaveProfile" DockPanel.Dock="Right" Margin="8,0,0,0" />
+                        <Button x:Name="Forget" Content="{local:T 'Esquecer'}" Click="OnForgetProfile" DockPanel.Dock="Right" Margin="8,0,0,0" />
+                        <ComboBox x:Name="Profiles" SelectionChanged="OnProfile" DisplayMemberPath="Name" AutomationProperties.Name="{local:T 'Perfis'}" />
+                    </DockPanel>
                     <TextBlock Text="{local:T 'IP da PS5'}" Style="{StaticResource Label}" />
                     <TextBox x:Name="Ip" Tag="192.168.1.50" AutomationProperties.Name="{local:T 'IP da PS5'}" />
                     <TextBlock Text="{local:T 'Na consola: Definições → Sistema → Software do sistema → Informações da consola.'}" Style="{StaticResource Small}" Margin="0,6,0,0" />

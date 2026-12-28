@@ -62,7 +62,45 @@ namespace SidsPS5.Views
 
         void FillForm()
         {
-            var saved = _shell.Session.Store.Config;
+            ReloadProfiles();
+            FillConnection(_shell.Session.Store.Config);
+        }
+
+        void ReloadProfiles()
+        {
+            Profiles.ItemsSource = _shell.Session.Store.Config.Profiles.ToList();
+            Profiles.Visibility = Profiles.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            Forget.Visibility = Visibility.Collapsed;
+        }
+
+        void OnProfile(object sender, SelectionChangedEventArgs e)
+        {
+            if (!(Profiles.SelectedItem is ConsoleProfile profile)) return;
+            FillConnection(profile);
+            Forget.Visibility = Visibility.Visible;
+        }
+
+        async void OnSaveProfile(object sender, RoutedEventArgs e)
+        {
+            var target = ReadForm();
+            if (target == null) return;
+            var name = await _shell.Ask(T("Guardar perfil…"), T("Os dados FTP ficam guardados neste PC sem cifra."), target.Ps5Ip, T("Guardar"), RemotePath.NameProblem);
+            if (name != null && await _shell.Run(T("Guardar perfil…"), _ => _shell.Session.SaveProfile(name, target)))
+            {
+                ReloadProfiles();
+                Profiles.SelectedIndex = Profiles.Items.Count - 1;
+            }
+        }
+
+        async void OnForgetProfile(object sender, RoutedEventArgs e)
+        {
+            if (!(Profiles.SelectedItem is ConsoleProfile profile) || !await _shell.Confirm(T("Esquecer o perfil {0}?", profile.Name),
+                T("A ligação atual mantém-se."), T("Esquecer"))) return;
+            if (await _shell.Run(T("Esquecer"), _ => _shell.Session.ForgetProfile(profile))) FillForm();
+        }
+
+        void FillConnection(ConsoleProfile saved)
+        {
             var automatic = Ports.Ftp.Contains(saved.Ps5FtpPort);
             var anonymous = saved.Ps5User == "" || saved.Ps5User == new Config().Ps5User;
             Ip.Text = saved.Ps5Ip;
@@ -78,6 +116,7 @@ namespace SidsPS5.Views
         Config ReadForm()
         {
             var target = new Config { Ps5Ip = Ip.Text.Trim(), Ps5Pass = Password.Password };
+            if (Profiles.SelectedItem is ConsoleProfile profile && profile.Ps5Ip == target.Ps5Ip) target.Ps5Firmware = profile.Ps5Firmware;
             if (User.Text.Trim() != "") target.Ps5User = User.Text.Trim();
             if (target.Ps5Ip == "") return Reject(Ip, T("Escreve o IP da PS5 ou usa «Procurar na rede»."));
             if (!IsIpv4(target.Ps5Ip)) return Reject(Ip, T("Este IP não está certo. São quatro números separados por pontos, como 192.168.1.50."));
@@ -129,40 +168,7 @@ namespace SidsPS5.Views
         }
 
         /// <summary>Passa a usar esta consola e analisa-a. Se falhar, a ligação anterior volta a ficar gravada, a não ser que só lhe falte o FTP.</summary>
-        internal static void SwitchTo(Session session, Config target, Report report)
-        {
-            var previous = new Config();
-            CopyConnection(session.Store.Config, previous);
-            var another = previous.Ps5Ip != "" && previous.Ps5Ip != target.Ps5Ip;
-            // O firmware indicado à mão era o da outra consola.
-            if (!another) target.Ps5Firmware = previous.Ps5Firmware;
-            if (session.Demo) session.StopDemo();
-            try
-            {
-                session.Store.UpdateConfig(c => CopyConnection(target, c));
-                session.ScanPs5(report);
-            }
-            catch (NoFtpException)
-            {
-                // Fica a ligação nova, mas o que se sabia era da outra consola.
-                if (another) session.Store.SaveScan(null);
-                throw;
-            }
-            catch
-            {
-                session.Store.UpdateConfig(c => CopyConnection(previous, c));
-                throw;
-            }
-        }
-
-        static void CopyConnection(Config from, Config to)
-        {
-            to.Ps5Ip = from.Ps5Ip;
-            to.Ps5FtpPort = from.Ps5FtpPort;
-            to.Ps5User = from.Ps5User;
-            to.Ps5Pass = from.Ps5Pass;
-            to.Ps5Firmware = from.Ps5Firmware;
-        }
+        internal static void SwitchTo(Session session, Config target, Report report) => session.SwitchTo(target, report);
 
         async void OnDiscover(object sender, RoutedEventArgs e)
         {

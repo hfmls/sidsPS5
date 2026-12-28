@@ -9,6 +9,24 @@ namespace SidsPS5.Tests
 {
     class Ps5ViewTests
     {
+        public void ProfilesAreIndependentAndCanBeForgotten()
+        {
+            var session = new Session(Program.TempFolder);
+            var target = new ConsoleProfile { Ps5Ip = "127.0.0.1", Ps5FtpPort = 2333, Ps5User = "a", Ps5Firmware = "12.00" };
+            session.SaveProfile("Sala", target);
+            target.Ps5Ip = "127.0.0.2";
+            session.SaveProfile("Quarto", target);
+            Check.Fails("existe", () => session.SaveProfile("sala", target));
+            session = new Session(Program.TempFolder);
+            var profiles = session.Store.Config.Profiles;
+            Check.Equal("127.0.0.1", profiles[0].Ps5Ip);
+            Check.Equal("12.00", profiles[0].Ps5Firmware);
+            Check.Equal(2333, profiles[0].Ps5FtpPort);
+            Check.Equal("", session.Host);
+            session.ForgetProfile(profiles[0]);
+            Check.Equal("Quarto", new Store(Program.TempFolder).Config.Profiles[0].Name);
+        }
+
         public void OnlyFullIpv4AddressesAreAccepted()
         {
             foreach (var good in new[] { "192.168.1.50", "10.0.0.1" }) Check.True(Ps5View.IsIpv4(good), good);

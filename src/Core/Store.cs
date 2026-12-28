@@ -120,7 +120,7 @@ namespace SidsPS5.Core
                     // No disco antes da troca: uma falha de energia não pode deixar um ficheiro vazio.
                     file.Flush(true);
                 }
-                if (!MoveFileEx(temp, path, ReplaceExisting)) throw new IOException(new Win32Exception().Message);
+                Replace(temp, path);
             });
         }
 
@@ -150,10 +150,16 @@ namespace SidsPS5.Core
         }
 
         /// <summary>Põe um ficheiro pronto no lugar do antigo num só passo: se o Windows não deixar, o antigo fica como estava.</summary>
-        public static void Swap(string ready, string path) => Insist(path, () =>
+        public static void Swap(string ready, string path) => Insist(path, () => Replace(ready, path));
+
+        static void Replace(string ready, string path)
         {
+#if NETFRAMEWORK
             if (!MoveFileEx(ready, path, ReplaceExisting)) throw new IOException(new Win32Exception().Message);
-        });
+#else
+            File.Move(ready, path, true);
+#endif
+        }
 
         const int ReplaceExisting = 1;
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]

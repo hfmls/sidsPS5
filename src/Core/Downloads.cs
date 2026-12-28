@@ -34,7 +34,9 @@ namespace SidsPS5.Core
             try
             {
                 Directory.CreateDirectory(folder);
-                Http.Download(asset.Url, path, progress);
+                if (tool.ZipTitleId != null && asset.Name == Releases.PickAsset(tool, release)?.Name)
+                    DownloadZip(tool, release, asset, path, progress);
+                else Http.Download(asset.Url, path, progress);
                 // A fotografia do estado lê estes ficheiros com o mesmo lock.
                 lock (store.Lock)
                 {
@@ -53,6 +55,46 @@ namespace SidsPS5.Core
             {
                 throw new Ps5Exception(T("Não consegui descarregar {0}: {1}. Tenta de novo; se continuar, confirma a ligação à Internet.", asset.Name, Http.Explain(e)), e);
             }
+        }
+
+        static string Backup(string folder, Tool tool) => Path.Combine(folder, "previous", tool.ZipTitleId + ".zip");
+
+        public static string PreviousZip(Store store, Tool tool)
+        {
+            if (tool.ZipTitleId == null) return null;
+            var path = Backup(Path.Combine(store.Downloads, tool.Id), tool);
+            return File.Exists(path) ? path : null;
+        }
+
+        // Só guardamos a versão anterior descarregada pela app, nunca dados lidos da consola.
+        static void DownloadZip(Tool tool, Release release, Asset asset, string path, Action<long, long> progress)
+        {
+            var folder = Path.GetDirectoryName(path);
+            var next = path + ".new";
+            try
+            {
+                Http.Download(asset.Url, next, progress);
+                if (asset.Size != null && new FileInfo(next).Length != asset.Size || HomebrewZip.Inspect(next)?.Tid != tool.ZipTitleId)
+                    throw HomebrewZip.Invalid();
+                var versions = ReadVersions(folder);
+                var old = new DirectoryInfo(folder).EnumerateFiles("*.zip")
+                    .Where(f => versions.TryGetValue(f.Name, out var version) && version != VersionOf(release) &&
+                        Regex.IsMatch(f.Name, tool.Asset[tool.MainRole], RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                    .OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
+                if (old != null)
+                {
+                    var backup = Backup(folder, tool);
+                    Directory.CreateDirectory(Path.GetDirectoryName(backup));
+                    try
+                    {
+                        File.Copy(old.FullName, backup + ".new", true);
+                        Store.Swap(backup + ".new", backup);
+                    }
+                    finally { File.Delete(backup + ".new"); }
+                }
+                Store.Swap(next, path);
+            }
+            finally { File.Delete(next); }
         }
 
         /// <summary>O nome vem da Internet: fica só um nome simples, válido no Windows e com a extensão original.</summary>

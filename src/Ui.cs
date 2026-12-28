@@ -34,19 +34,7 @@ namespace SidsPS5
     {
         public static CultureInfo Culture => Lang.Current.Culture;
 
-        public static string StatusText(ToolState t)
-        {
-            if (t.Covered) return T("Incluído no nexHEN");
-            if (t.Sent) return T("Enviado");
-            switch (t.Status)
-            {
-                case ToolStatus.Current: return T("Atualizado");
-                case ToolStatus.Outdated: return T("Desatualizado");
-                case ToolStatus.Installed: return T("Instalado");
-                case ToolStatus.NotInstalled: return t.PendingPackage != null ? T("Copiado, por instalar") : T("Não instalado");
-                default: return T("Por analisar");
-            }
-        }
+        public static string StatusText(ToolState t) => Status.StatusText(t);
 
         public static Tone StatusTone(ToolState t) =>
             t.Status == ToolStatus.Current || t.Covered || t.Sent ? Tone.Ok : t.Status == ToolStatus.Outdated ? Tone.Warn : Tone.Neutral;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net.Sockets;
 using System.Text;
@@ -107,6 +108,119 @@ namespace SidsPS5.Tests
         }
 
         // ---- pacotes ------------------------------------------------------------
+
+        internal static byte[] AppZip(string id = "PPSA99062", string prefix = "PPSA99062/", params string[] extra)
+        {
+            using (var buffer = new MemoryStream())
+            {
+                using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, true))
+                {
+                    void Write(string name, string text)
+                    {
+                        using (var file = new StreamWriter(zip.CreateEntry(name).Open())) file.Write(text);
+                    }
+                    Write(prefix + "eboot.bin", "SELF");
+                    Write(prefix + "sce_sys/param.json", "{\"titleId\":\"" + id + "\",\"contentVersion\":\"01.400.000\"}");
+                    Write(prefix + "assets/test.txt", "texto");
+                    foreach (var name in extra) Write(name, "outro");
+                }
+                return buffer.ToArray();
+            }
+        }
+
+        public void OrionInstallsTheWholeFolder()
+        {
+            using (var ps5 = Console())
+            {
+                ps5.Put("/data/outro", "x");
+                var tool = Release("orion", "01.400.000", "PPSA99062.zip", AppZip());
+                var plan = Installer.Plan(_session, tool);
+                Check.Equal("XeN-Made/Orion-Media-Center", tool.Repo);
+                Check.Equal("/data/homebrew/PPSA99062", plan.RemotePath);
+                Check.True(!ps5.Commands.Any(c => c.StartsWith("STOR") || c.StartsWith("MKD")), "só lê");
+                Check.True(Installer.Run(_session, plan, Silent).Confirmed, "copiado");
+                Check.Equal("SELF", ps5.Text(plan.RemotePath + "/eboot.bin"));
+                Check.Equal("texto", ps5.Text(plan.RemotePath + "/assets/test.txt"));
+                Check.True(ps5.Commands.Last(c => c.StartsWith("STOR")).Contains("param.json"), "versão no fim");
+                _session.ScanPs5(Silent);
+                _session.Refresh();
+                Check.Equal(ToolStatus.Current, _session.Overview.Find("orion").Status);
+                Check.Equal("01.400.000", _session.Overview.Find("orion").Version);
+                CheckHistory("ORION Media Center 01.400.000", "127.0.0.1 (FTP)", ok: true, pending: false);
+            }
+        }
+
+        public void ZipStopsWhenThereIsNotEnoughSpace()
+        {
+            using (var ps5 = Console())
+            {
+                ps5.Put("/data/homebrew/readme", "x");
+                ps5.ReplyInstead = command => command == "AVBL /data/homebrew" ? "213 3" : null;
+                var plan = Installer.PlanZip(_session, FileOnPc("local.zip", AppZip()), "local.zip");
+                Check.Fails("espaço", () => Installer.Run(_session, plan, Silent));
+                Check.True(!ps5.Commands.Any(c => c.StartsWith("STOR")), "sem espaço não envia");
+                var transfer = new TransferPlan { Files = { new Transfer { Size = 200, Existing = 220 }, new Transfer { Size = 300 } } };
+                Check.Equal(280L, transfer.RequiredSpace());
+            }
+        }
+
+        public void BadZipCannotWriteToTheConsole()
+        {
+            using (var ps5 = Console())
+            {
+                var tool = Release("orion", "1.4", "PPSA99062.zip", AppZip("PPSA99000", "PPSA99000/"));
+                var plan = Installer.Plan(_session, tool);
+                Check.Fails("ZIP", () => Installer.Run(_session, plan, Silent));
+                foreach (var bad in new[] { "../a", "C:/x", "/data/x", "PPSA99062/../x", "PPSA99062/EBoot.bin", "PPSA99062/x\\..\\x", "PPSA99062/NUL.txt", "PPSA99063/sce_sys/param.json" })
+                    Check.Fails("ZIP", () => HomebrewZip.Inspect(FileOnPc("x.zip", AppZip("PPSA99062", "PPSA99062/", bad))));
+                Check.Fails("ZIP", () => HomebrewZip.Inspect(FileOnPc("x.zip", NotElf)));
+                Check.Fails("ZIP", () => HomebrewZip.Inspect(FileOnPc("x.zip", AppZip("PPSA99063"))));
+                Check.True(!ps5.Commands.Any(c => c.StartsWith("STOR") || c.StartsWith("MKD")), "não escreveu");
+            }
+        }
+
+        public void LocalZipChecksOverwritesAndConflicts()
+        {
+            using (var ps5 = Console())
+            {
+                const string dest = "/data/homebrew/PPSA99062";
+                var file = FileOnPc("local.zip", AppZip("PPSA99062", "Version/PPSA99062/"));
+                var plan = Installer.PlanZip(_session, file, "local.zip");
+                ps5.Put(dest + "/save", "guardar");
+                Check.Fails("Já existe", () => Installer.Run(_session, plan, Silent));
+                plan = Installer.PlanZip(_session, file, "local.zip");
+                Check.True(plan.Summary.Contains("substituídos"), "aviso antes de confirmar");
+                Installer.Run(_session, plan, Silent);
+                Check.Equal("guardar", ps5.Text(dest + "/save"));
+                Check.Equal("SELF", ps5.Text(dest + "/eboot.bin"));
+                ps5.Put(dest + ".ffpkg", "imagem");
+                Check.Fails(".ffpkg", () => Installer.PlanZip(_session, file, "local.zip"));
+                Check.Equal("imagem", ps5.Text(dest + ".ffpkg"));
+                _session.StartDemo();
+                Check.Fails("demonstração", () => Installer.Run(_session, plan, Silent));
+            }
+        }
+
+        public void UpdateQueueInstallsOnlyOutdatedTools()
+        {
+            using (var ps5 = Console())
+            {
+                ps5.Put("/data/homebrew/readme", "x");
+                Release("orion", "01.400.000", "PPSA99062.zip", AppZip());
+                Release("blackbox", "2.0", "BlackBox-2.0.exfat", NotElf);
+                _session.Store.SaveScan(new Scan { Host = "127.0.0.1", Homebrew = {
+                    new HomebrewFolder { Name = "PPSA99062", Version = "01.300.000" },
+                    new HomebrewFolder { Name = "BlackBox", Version = "1.0" },
+                } });
+                _session.Refresh();
+                var queue = UpdateQueue.Prepare(_session, Silent);
+                Check.True(queue.Summary.Contains("ORION") && queue.Summary.Contains("BlackBox"), "ambos antes de confirmar");
+                Check.Equal(0, History.Count);
+                queue.Run(_session, Silent);
+                Check.Equal(2, History.Count);
+                Check.True(History.All(h => h.Ok), "as duas atualizações");
+            }
+        }
 
         public void HomebrewIsCopiedAndAsksForRestart()
         {

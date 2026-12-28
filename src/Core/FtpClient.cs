@@ -21,7 +21,7 @@ namespace SidsPS5.Core
 
     /// <summary>
     /// Cliente FTP pequeno, feito para os servidores da PS5 (nexHEN, ftpsrv, etaHEN).
-    /// As leituras religam uma vez se a ligação cair; as escritas nunca se repetem sozinhas.
+    /// Uma leitura pode religar uma vez. Nos envios só se retoma o temporário da própria transferência.
     /// </summary>
     sealed class FtpClient : IDisposable
     {
@@ -123,6 +123,18 @@ namespace SidsPS5.Core
         /// <summary>true se já houver um ficheiro ou uma pasta com este caminho.</summary>
         public bool Exists(string path) => Size(path) != null || Guard(path, () => Retry(() => FolderExists(path)));
 
+        /// <summary>Nem todos os servidores FTP indicam o espaço livre. Só aceitar um valor explícito em bytes.</summary>
+        public long? FreeBytes(string folder) => Guard(folder, () => Retry<long?>(() =>
+        {
+            try
+            {
+                var match = Regex.Match(Command("AVBL " + folder), @"^(?:213|250) ([0-9]+)(?: bytes)?$", RegexOptions.IgnoreCase);
+                if (match.Success && long.TryParse(match.Groups[1].Value, out var bytes)) return bytes;
+            }
+            catch (Refused) { }
+            return null;
+        }));
+
         /// <summary>Lê no máximo maxBytes do início do ficheiro; null se não existir.</summary>
         public byte[] ReadHead(string path, int maxBytes) => Guard(path, () => Retry(() =>
         {
@@ -143,13 +155,25 @@ namespace SidsPS5.Core
         public void Download(string remotePath, string localPath, Action<long> progress = null)
         {
             var temp = localPath + Unfinished;
+            var size = Size(remotePath);
             try
             {
                 using (var file = Streams.CreateLocal(temp))
                     Guard(remotePath, () => Retry(() =>
                     {
+                        var offset = file.Length;
+                        if (offset > 0 && offset < size && Size(remotePath) == size)
+                        {
+                            try
+                            {
+                                Receive("RETR " + remotePath, file, long.MaxValue, n => progress?.Invoke(offset + n), offset);
+                                if (file.Length == size) return 0;
+                            }
+                            catch (Refused) { } // Sem REST: volta ao início.
+                        }
                         file.SetLength(0);
                         Receive("RETR " + remotePath, file, long.MaxValue, progress);
+                        if (size != null && file.Length != size) throw new IOException(T("transferência incompleta ({0} de {1} bytes)", file.Length, size));
                         return 0;
                     }));
                 Store.Swap(temp, localPath);
@@ -163,12 +187,12 @@ namespace SidsPS5.Core
         /// Envia um ficheiro e confirma que chegou com o tamanho certo. Só no fim fica com o nome definitivo:
         /// um envio interrompido não estraga o que já lá está nem passa por um ficheiro completo.
         /// </summary>
-        public void Upload(string localPath, string remotePath, Action<long, long> progress = null)
+        public void Upload(string localPath, string remotePath, Action<long, long> progress = null, bool resume = false)
         {
             var temp = remotePath + Unfinished;
             try
             {
-                Send(localPath, temp, remotePath, progress);
+                Send(localPath, temp, remotePath, progress, resume);
                 Replace(temp, remotePath);
             }
             catch
@@ -181,20 +205,21 @@ namespace SidsPS5.Core
             }
         }
 
-        void Send(string localPath, string temp, string remotePath, Action<long, long> progress)
+        void Send(string localPath, string temp, string remotePath, Action<long, long> progress, bool resume)
         {
             long length;
             using (var file = Streams.OpenLocal(localPath))
             {
                 length = file.Length;
-                Guard(remotePath, () =>
+                void SendFrom(long offset) => Guard(remotePath, () =>
                 {
-                    using (var data = OpenData("STOR " + temp))
+                    using (var data = OpenData("STOR " + temp, offset))
                     {
+                        file.Position = offset;
                         data.SendTimeout = SlowTimeout;
                         try
                         {
-                            Streams.Copy(file, data.GetStream(), done => progress?.Invoke(done, length));
+                            Streams.Copy(file, data.GetStream(), done => progress?.Invoke(offset + done, length));
                             data.Client.Shutdown(SocketShutdown.Send);
                         }
                         catch (Exception e) when (IsConnectionError(e))
@@ -208,6 +233,15 @@ namespace SidsPS5.Core
                     FinishTransfer();
                     return 0;
                 });
+                try { SendFrom(0); }
+                catch (Ps5Exception e) when (resume && file.Position > 0 && IsConnectionError(e.InnerException))
+                {
+                    // Nunca retomar uma parte de uma sessão anterior nem repetir a troca do ficheiro final.
+                    var offset = Size(temp);
+                    if (offset == null || offset <= 0 || offset > file.Position || offset >= length) throw;
+                    progress?.Invoke(offset.Value, length);
+                    SendFrom(offset.Value);
+                }
             }
             var arrived = Size(temp);
             if (arrived != length)
@@ -394,22 +428,27 @@ namespace SidsPS5.Core
 
         string ReadLine() => _reader.ReadLine() ?? throw new IOException(T("a consola fechou a ligação"));
 
-        TcpClient OpenData(string command)
+        TcpClient OpenData(string command, long offset = 0)
         {
             var match = Regex.Match(Command("PASV"), "(?:[0-9]{1,3},){4}([0-9]{1,3}),([0-9]{1,3})");
             var port = match.Success ? int.Parse(match.Groups[1].Value) * 256 + int.Parse(match.Groups[2].Value) : 0;
             if (port < 1 || port > 65535) throw new IOException(T("resposta PASV inválida"));
             // Usa sempre o IP da ligação principal: o endereço anunciado pode estar errado.
             var data = OpenSocket(_host, port, _timeout);
-            try { Command(command); }
+            try
+            {
+                if (offset > 0 && !Command("REST " + offset.ToString(CultureInfo.InvariantCulture)).StartsWith("350", StringComparison.Ordinal))
+                    throw new Refused("502 REST");
+                Command(command);
+            }
             catch { data.Dispose(); throw; }
             return data;
         }
 
-        void Receive(string command, Stream output, long limit, Action<long> progress)
+        void Receive(string command, Stream output, long limit, Action<long> progress, long offset = 0)
         {
             var complete = false;
-            using (var data = OpenData(command))
+            using (var data = OpenData(command, offset))
             {
                 var stream = data.GetStream();
                 var buffer = new byte[128 * 1024];

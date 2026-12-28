@@ -198,6 +198,7 @@ namespace SidsPS5.Tests
                 ps5.FailCommand = Once("RETR");
                 ftp.Download("/data/a.bin", destination);
                 Check.True(File.ReadAllBytes(destination).SequenceEqual(content), "descarga completa depois de religar");
+                    Check.True(ps5.Commands.Contains("REST 150000"), "retoma na posição em que a descarga foi interrompida");
                 ps5.FailCommand = Once("MLSD");
                 Check.Equal(1, ftp.List("/data").Count);
                 ps5.FailCommand = Once("SIZE");
@@ -292,6 +293,30 @@ namespace SidsPS5.Tests
                 ftp.Upload(LocalFile("a.bin", RandomBytes(5000)), "/mnt/usb0/a.bin");
                 Check.Equal(5000, ps5.Get("/mnt/usb0/a.bin").Length, "ficheiro novo;");
                 Check.Equal(1, ftp.List("/mnt/usb0").Count, "sem restos;");
+            }
+        }
+
+        public void ManagedTransfersResumeWithRest()
+        {
+            using (var ps5 = NewPs5())
+            using (var ftp = Connect(ps5))
+            {
+                var content = RandomBytes(400000);
+                var file = LocalFile("a.bin", content);
+                ps5.Put("/data/a.bin", "antes");
+                ps5.FailCommand = Once("STOR");
+                ftp.Upload(file, "/data/a.bin", resume: true);
+                Check.True(ps5.Commands.Any(c => c.StartsWith("REST ")), "retoma o temporário");
+                Check.True(ps5.Get("/data/a.bin").SequenceEqual(content), "envio integral");
+                ps5.ReplyInstead = line => line.StartsWith("REST ") ? "502 Not implemented" : null;
+                ps5.FailCommand = Once("RETR");
+                var copy = Path.Combine(Program.TempFolder, "copy.bin");
+                ftp.Download("/data/a.bin", copy);
+                Check.True(File.ReadAllBytes(copy).SequenceEqual(content), "sem REST volta ao início");
+                ps5.Put("/data/a.bin", "antes");
+                ps5.FailCommand = Once("STOR");
+                Check.Fails("502", () => ftp.Upload(file, "/data/a.bin", resume: true));
+                Check.Equal("antes", ps5.Text("/data/a.bin"));
             }
         }
 

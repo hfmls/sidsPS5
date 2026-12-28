@@ -210,6 +210,26 @@ namespace SidsPS5.Tests
 
         // ---- ficheiros --------------------------------------------------------------------
 
+        public void HomebrewZipCanBeCopiedOrInstalled() => InFiles((ps5, app) =>
+        {
+            var zip = FileOnPc("PPSA99062.zip", InstallerTests.AppZip());
+            app.Drop(zip);
+            app.Sees("/data/homebrew/PPSA99062");
+            app.Answer("DialogCancel");
+            Check.True(!ps5.HasFolder("/data/homebrew/PPSA99062"), "cancelar não envia");
+            app.Drop(zip);
+            app.Answer("Só enviar o ZIP");
+            app.Answer("DialogOk");
+            app.Select("PPSA99062.zip");
+            app.Click("RunButton");
+            app.Sees("/data/homebrew/PPSA99062");
+            app.Answer("DialogOk");
+            app.Sees("ShadowMount+");
+            app.Answer("Percebi");
+            Check.Equal("SELF", ps5.Text("/data/homebrew/PPSA99062/eboot.bin"));
+            Check.True(ps5.Get("/data/PPSA99062.zip").SequenceEqual(File.ReadAllBytes(zip)), "ficheiro original intacto");
+        });
+
         public void PutsAFileOnTheConsole()
         {
             using (var ps5 = NewPs5())

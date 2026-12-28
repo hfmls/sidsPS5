@@ -50,6 +50,20 @@ namespace SidsPS5.Core
     /// </summary>
     static class Status
     {
+        public static string StatusText(ToolState t)
+        {
+            if (t.Covered) return T("Incluído no nexHEN");
+            if (t.Sent) return T("Enviado");
+            switch (t.Status)
+            {
+                case ToolStatus.Current: return T("Atualizado");
+                case ToolStatus.Outdated: return T("Desatualizado");
+                case ToolStatus.Installed: return T("Instalado");
+                case ToolStatus.NotInstalled: return t.PendingPackage != null ? T("Copiado, por instalar") : T("Não instalado");
+                default: return T("Por analisar");
+            }
+        }
+
         const string NexhenId = "nexhen", EtahenId = "etahen", AutoloaderId = "webkit-autoloader";
         const int VersionMarker = 90, StoredPayload = 45;
         /// <summary>Cópias antigas e envios por acabar: nunca provam uma instalação.</summary>
@@ -165,7 +179,7 @@ namespace SidsPS5.Core
                     : inName.Success ? new Proof(68, inName.Groups[1].Value, folder.Path)
                     : new Proof(50, null, folder.Path);
             }
-            foreach (var file in HomebrewFiles(tool, scan).Where(f => !HasExtension(f.Name, "pkg")))
+            foreach (var file in HomebrewFiles(tool, scan).Where(f => !HasExtension(f.Name, "pkg") && !HasExtension(f.Name, "zip")))
                 yield return new Proof(75, VersionInName(tool, file.Name), file.Path);
 
             foreach (var app in scan.Apps.Where(a => IsApp(tool, a)))
@@ -178,7 +192,7 @@ namespace SidsPS5.Core
             if (tool.Id == NexhenId && scan.Nexhen.Present) yield return new Proof(55, scan.Nexhen.VersionHint, "/data/nexHEN");
             if (tool.Id == EtahenId && scan.Etahen.Present) yield return new Proof(55, scan.Etahen.VersionHint, "/data/etaHEN");
 
-            foreach (var file in scan.Data.PayloadFiles.Where(f => IsPayload(tool, f)))
+            foreach (var file in scan.Data.PayloadFiles.Where(f => tool.ZipTitleId == null && IsPayload(tool, f)))
             {
                 var version = VersionInName(tool, file.Name);
                 yield return new Proof(version != null ? StoredPayload : 20, version, file.Path);
@@ -219,6 +233,7 @@ namespace SidsPS5.Core
             foreach (var alias in tool.Aliases) yield return alias;
             if (!tool.IsPc) yield return tool.Id;
             if (tool.Pkgzone != null) yield return tool.Pkgzone.TitleId;
+            if (tool.ZipTitleId != null) yield return tool.ZipTitleId;
         }
 
         static bool Matches(Tool tool, params string[] texts) =>

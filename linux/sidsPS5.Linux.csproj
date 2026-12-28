@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>sidsPS5</AssemblyName>
+    <RootNamespace>SidsPS5</RootNamespace>
+    <Version>0.0.3</Version>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifiers>linux-x64;linux-arm64</RuntimeIdentifiers>
+    <DebugType>none</DebugType>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- O cliente HTTP é partilhado com a edição .NET Framework. -->
+    <NoWarn>$(NoWarn);SYSLIB0014</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../src/Core/*.cs" Exclude="../src/Core/PcPrograms.cs" />
+    <EmbeddedResource Include="../src/Assets/catalog.json" LogicalName="catalog.json" />
+    <EmbeddedResource Include="../src/Assets/demo-scan.json" LogicalName="demo-scan.json" />
+    <EmbeddedResource Include="../src/Assets/lang/*.json" LogicalName="lang.%(Filename).json" />
+    <EmbeddedResource Include="*.tcl" LogicalName="%(Filename).tcl" />
+  </ItemGroup>
+</Project>

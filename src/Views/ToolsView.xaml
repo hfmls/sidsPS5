@@ -46,6 +46,8 @@
             </Grid.ColumnDefinitions>
 
             <DockPanel>
+                <Button DockPanel.Dock="Bottom" Content="{local:T 'Instalar ZIP…'}" Click="OnInstallZip" Margin="0,10,8,0"
+                        IsEnabled="{Binding Idle, RelativeSource={RelativeSource AncestorType=local:Shell}}" />
                 <TextBox x:Name="Search" DockPanel.Dock="Top" Tag="{local:T 'Procurar'}" Margin="0,0,8,8" TextChanged="OnFilter" PreviewKeyDown="OnSearchKey" AutomationProperties.Name="{local:T 'Procurar ferramentas'}" />
                 <ComboBox x:Name="CategoryBox" DockPanel.Dock="Top" Margin="0,0,8,10" SelectionChanged="OnFilter" TextSearch.TextPath="Name" AutomationProperties.Name="{local:T 'Categoria'}">
                     <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
@@ -112,6 +114,8 @@
                             <WrapPanel Margin="0,18,0,-8">
                                 <Button Content="{Binding Action}" Style="{StaticResource Primary}" Margin="0,0,10,8" Click="OnMainAction" Visibility="{Binding Action, Converter={StaticResource IfAny}}"
                                         AutomationProperties.Name="{Binding ActionName}" IsEnabled="{Binding Idle, RelativeSource={RelativeSource AncestorType=local:Shell}}" />
+                                <Button x:Name="RestoreZip" Content="{local:T 'Repor ZIP anterior'}" Margin="0,0,10,8" Click="OnRestoreZip"
+                                        IsEnabled="{Binding Idle, RelativeSource={RelativeSource AncestorType=local:Shell}}" />
                                 <Button Content="{local:T 'Site do projeto'}" Margin="0,0,0,8" Click="OnOpenSite" ToolTip="{Binding Site}" />
                             </WrapPanel>
 

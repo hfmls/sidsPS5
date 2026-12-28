@@ -2,12 +2,12 @@
 
 [English](README.md) · **Português**
 
-App pequena para Windows que mostra o homebrew que tens na tua PS5, diz o que está desatualizado e instala o que falta.
+App para Windows e Linux que mostra o homebrew que tens na tua PS5, diz o que está desatualizado e instala o que falta.
 
 ![Início](docs/home.pt.png)
 
 - **Tudo numa só app.** Versões, instalações, payloads e ficheiros da consola, na mesma janela.
-- **Um só ficheiro.** Não precisa de instalação nem de browser e não deixa nada a correr em segundo plano. Funciona no Windows 10 e no Windows 11.
+- **Portátil.** Um único executável, sem browser e sem deixar nada a correr quando fechas a app.
 - **És tu que mandas.** Analisar só lê. Nada é enviado para a consola sem confirmares.
 - **Seis idiomas.** English, Português, Español, Français, Deutsch e Italiano.
 - **Código aberto.** Ideias, relatos de erros e pull requests são bem-vindos.
@@ -16,7 +16,9 @@ Precisas de uma PS5 que já corra homebrew. A app lê a consola por FTP, e o nex
 
 ## Começar
 
-1. Descarrega o `sidsPS5.exe` da [última versão](https://github.com/hfmls/sidsPS5/releases/latest) e põe-no numa pasta só dele: os dados ficam ao lado.
+1. Escolhe o ficheiro para o teu sistema na [última versão](https://github.com/hfmls/sidsPS5/releases/latest).
+   - **Windows 10 ou 11** — coloca o `sidsPS5.exe` numa pasta só dele e abre-o.
+   - **Linux** — usa `sidsPS5-linux-x64.tar.gz` para Intel/AMD ou `sidsPS5-linux-arm64.tar.gz` para ARM64. Extrai o arquivo e executa o ficheiro `sidsPS5` que está lá dentro. Precisas de um ambiente gráfico com X11 ou XWayland, glibc, ICU e Tk 8.6. No Debian 12, podes instalar o Tk com `sudo apt install tk8.6`. O .NET já vem incluído.
 2. Liga a PS5 e o PC à mesma rede.
 3. Abre a app, carrega em **Ligar à PS5** e depois em **Procurar na rede**, ou escreve o IP da consola. Está na PS5, em Definições → Sistema → Software do sistema → Informações da consola.
 4. O **Início** passa a mostrar o que precisa de atenção.
@@ -25,6 +27,18 @@ Na primeira vez, o Windows pode avisar que o editor é desconhecido, porque o fi
 
 Sem consola à mão, carrega em **Ver com dados de exemplo**. Nesse modo nada é enviado.
 
+## Instalar um ZIP de homebrew
+
+Em **Ferramentas → Instalar ZIP…**, escolhe um arquivo. Para o ORION Media Center, também podes verificar as versões e escolher o ORION no catálogo. Confirma o destino antes de enviar. Com o ShadowMount+ ativo, a app deve aparecer no menu da PS5.
+
+O ZIP deve conter uma só app com um ID do tipo `PPSA12345`, `eboot.bin` e `sce_sys/param.json`. Os ficheiros também podem estar na raiz do ZIP. O limite é de 20 000 entradas e 2 GiB após a extração. O instalador verifica o espaço livre na consola quando o servidor FTP o indica.
+
+Ao atualizar, os ficheiros com o mesmo nome são substituídos e os restantes ficam como estão. **Repor ZIP anterior** reinstala a versão anterior descarregada do catálogo, quando disponível. As definições e os ficheiros acrescentados pela versão mais recente mantêm-se.
+
+## Gerir várias consolas
+
+Em **A minha PS5 → Guardar perfil…**, dá um nome à ligação. Escolhe um perfil e carrega em **Ligar** para analisar essa consola. Se houver várias atualizações disponíveis, podes confirmá-las em conjunto no **Início**. Lê a lista e os avisos antes de confirmares. Cada resultado fica no histórico.
+
 ## Ecrãs
 
 | Ecrã | Para quê |
@@ -32,7 +46,7 @@ Sem consola à mão, carrega em **Ver com dados de exemplo**. Nesse modo nada é
 | **Início** | O que falta ou está desatualizado, com o botão para resolver |
 | **Ferramentas** | Todas as ferramentas do catálogo: estado, versão, novidades e instalação |
 | **A minha PS5** | O que foi encontrado na consola e a ligação a ela |
-| **Ficheiros** | Ver as pastas da consola, enviar e descarregar ficheiros ou pastas inteiras, criar, mudar o nome, mover e apagar, e correr um `.elf` ou instalar um `.pkg` que já lá esteja |
+| **Ficheiros** | Ver as pastas da consola, enviar e descarregar ficheiros ou pastas inteiras, criar, mudar o nome, mover e apagar, correr um `.elf` ou instalar um `.pkg` ou `.zip` de homebrew que já lá esteja |
 | **Enviar payload** | Enviar um `.elf` ou `.bin` teu e ver os últimos envios |
 | **Definições** | Idioma, firmware, verificação de versões e relatório |
 
@@ -42,6 +56,7 @@ Sem consola à mão, carrega em **Ver com dados de exemplo**. Nesse modo nada é
 
 - **Cada payload vai para a porta certa.** Os `.elf` vão para a 9021 ou, se ela estiver fechada, para a 9020. Os `.bin` vão para a 9020 e só vão para a 9021 se forem mesmo ficheiros ELF.
 - **Cada envio por FTP é confirmado.** O tamanho do ficheiro na consola é comparado com o original.
+- **Se a ligação FTP cair**, a app pode retomar a transferência uma vez durante a mesma operação em servidores que aceitem `REST`. Uma transferência cancelada nunca recomeça sozinha.
 - **Nada é substituído de surpresa.** Antes de enviar, a app avisa se alguma coisa vai ser substituída. Mudar o nome e mover nunca substituem nada, e apagar mostra quanto está lá dentro antes de confirmares.
 - **Os payloads correm até reiniciares a consola.** Atualizar um payload envia a versão nova, mas não substitui uma cópia antiga guardada na consola, por exemplo no Payload Manager. Quando a app encontra uma, diz-te onde a atualizar.
 - **«Desatualizado» só aparece com provas.** Quando não dá para ler a versão instalada, a app diz isso.
@@ -49,7 +64,7 @@ Sem consola à mão, carrega em **Ver com dados de exemplo**. Nesse modo nada é
 
 ## Os teus dados
 
-Fica tudo no teu PC, na pasta `userdata`, ao lado do `.exe`: definições, histórico, última análise e ficheiros descarregados. Se não for possível escrever nessa pasta, a app usa `%LOCALAPPDATA%\sidsPS5`.
+As definições, perfis, histórico, última análise e ficheiros descarregados ficam no teu PC. No Windows, ficam na pasta `userdata` ao lado do `.exe` ou em `%LOCALAPPDATA%\sidsPS5` se essa pasta for só de leitura. No Linux, ficam em `$XDG_DATA_HOME/sidsPS5`, normalmente `~/.local/share/sidsPS5`.
 
 A palavra-passe do FTP e o token do GitHub (opcional) ficam lá guardados sem cifra.
 
@@ -72,7 +87,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -NoTests   # o mesmo, sem os 
 | `src\Views\` | Um ficheiro por ecrã |
 | `tests\` | Testes automáticos, com uma PS5 simulada |
 
-A app é C# com WPF sobre o .NET Framework 4.8, que já vem com o Windows, e não usa bibliotecas externas.
+No Windows, a app usa WPF sobre o .NET Framework 4.8. No Linux, usa Tk 8.6 e a mesma lógica em C# sobre o .NET 10. O catálogo no Linux exclui os programas de Windows. Com o SDK do .NET 10 e Python 3, corre `python3 linux/build.py` para gerar os dois arquivos Linux. Para testar a interface com dados de exemplo num computador Linux com ambiente gráfico, corre `./sidsPS5 --self-test` na pasta extraída.
 
 ## Contribuir
 

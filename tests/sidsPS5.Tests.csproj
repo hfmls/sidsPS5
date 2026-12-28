@@ -4,5 +4,8 @@
     <UseWPF>true</UseWPF>
     <PlatformTarget>x86</PlatformTarget>
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="..\src\sidsPS5.csproj" /></ItemGroup>
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+    <ProjectReference Include="..\src\sidsPS5.csproj" />
+  </ItemGroup>
 </Project>

@@ -63,6 +63,17 @@ namespace SidsPS5.Core
         public List<string> Folders { get; } = new List<string>();
         public List<Transfer> Files { get; } = new List<Transfer>();
         public long Bytes => Files.Sum(f => f.Size);
+        /// <summary>Durante uma troca, a versão antiga e o temporário ocupam espaço ao mesmo tempo.</summary>
+        public long RequiredSpace()
+        {
+            long peak = 0, used = 0;
+            foreach (var file in Files)
+            {
+                peak = Math.Max(peak, used + file.Size);
+                used += file.Size - (file.Existing ?? 0);
+            }
+            return peak;
+        }
         public List<Transfer> Replaced => Files.Where(f => f.Existing != null).ToList();
 
         /// <summary>Deixa de fora os ficheiros que já estão no destino com o mesmo tamanho.</summary>
@@ -188,7 +199,7 @@ namespace SidsPS5.Core
         {
             ftp.KeepOriginals();
             foreach (var folder in plan.Folders) { progress(0, 0); ftp.MakeFolder(folder); }
-            ForEach(plan, progress, (file, report) => ftp.Upload(file.Local, file.Remote, (done, _) => report(done)));
+            ForEach(plan, progress, (file, report) => ftp.Upload(file.Local, file.Remote, (done, _) => report(done), resume: true));
         }
 
         public static void Download(FtpClient ftp, TransferPlan plan, Action<int, long> progress)

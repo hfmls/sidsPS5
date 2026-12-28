@@ -59,6 +59,8 @@ namespace SidsPS5.Core
         public PkgZoneRef Pkgzone { get; set; }
         /// <summary>"homebrew" quando o pacote é copiado para /data/homebrew.</summary>
         public string Ps5Install { get; set; }
+        /// <summary>Para apps em ZIP, o ID esperado no param.json e o nome da pasta a instalar.</summary>
+        public string ZipTitleId { get; set; }
 
         /// <summary>Porta que prova que o payload está ativo na consola.</summary>
         public int? ServicePort { get; set; }
@@ -79,6 +81,7 @@ namespace SidsPS5.Core
         public InstallKind InstallKind =>
             Send != null ? InstallKind.Payload :
             Pkgzone != null ? InstallKind.Pkg :
+            ZipTitleId != null ? InstallKind.HomebrewZip :
             Ps5Install == "homebrew" ? InstallKind.Homebrew : InstallKind.None;
 
         /// <summary>Função do ficheiro principal da ferramenta.</summary>
@@ -87,7 +90,7 @@ namespace SidsPS5.Core
         public string ReleaseKey => Pkgzone != null ? $"pkgzone:{Pkgzone.Console}:{Pkgzone.TitleId}" : Repo;
     }
 
-    enum InstallKind { None, Payload, Pkg, Homebrew }
+    enum InstallKind { None, Payload, Pkg, Homebrew, HomebrewZip }
 
     class SendRule
     {
@@ -108,13 +111,28 @@ namespace SidsPS5.Core
 
     // ---- Dados guardados em userdata --------------------------------------
 
-    class Config
+    class ConsoleProfile
     {
+        public string Name { get; set; }
         public string Ps5Ip { get; set; } = "";
         public int Ps5FtpPort { get; set; } = 2121;
         public string Ps5User { get; set; } = "anonymous";
         public string Ps5Pass { get; set; } = "";
         public string Ps5Firmware { get; set; } = "";
+
+        public void CopyTo(ConsoleProfile target)
+        {
+            target.Ps5Ip = Ps5Ip;
+            target.Ps5FtpPort = Ps5FtpPort;
+            target.Ps5User = Ps5User;
+            target.Ps5Pass = Ps5Pass;
+            target.Ps5Firmware = Ps5Firmware;
+        }
+    }
+
+    class Config : ConsoleProfile
+    {
+        public List<ConsoleProfile> Profiles { get; set; } = new List<ConsoleProfile>();
         public string GithubToken { get; set; } = "";
         public int CheckHours { get; set; } = 6;
         /// <summary>Código do idioma (Lang.All); vazio segue o Windows.</summary>

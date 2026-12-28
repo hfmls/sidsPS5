@@ -2,12 +2,12 @@
 
 **English** · [Português](README.pt.md)
 
-A small Windows app that shows which homebrew you have on your PS5, tells you what is out of date and installs what is missing.
+A desktop app for Windows and Linux that shows which homebrew you have on your PS5, tells you what is out of date and installs what is missing.
 
 ![Home screen](docs/home.png)
 
 - **All in one.** Versions, installs, payloads and console files, in a single window.
-- **One file, no setup.** Nothing to install, no browser, nothing running in the background. Works on Windows 10 and 11.
+- **Portable.** One executable, no browser and nothing left running when you close it.
 - **You stay in control.** Scanning only reads. Nothing is sent to the console until you confirm it.
 - **Six languages.** English, Português, Español, Français, Deutsch and Italiano.
 - **Open source.** Ideas, bug reports and pull requests are welcome.
@@ -16,7 +16,9 @@ You need a PS5 that already runs homebrew. The app reads the console over FTP, a
 
 ## Getting started
 
-1. Download `sidsPS5.exe` from the [latest release](https://github.com/hfmls/sidsPS5/releases/latest) and put it in a folder of its own: its data is kept next to it.
+1. Choose your download from the [latest release](https://github.com/hfmls/sidsPS5/releases/latest).
+   - **Windows 10 or 11** — put `sidsPS5.exe` in its own folder and open it.
+   - **Linux** — use `sidsPS5-linux-x64.tar.gz` for Intel/AMD or `sidsPS5-linux-arm64.tar.gz` for ARM64. Extract the archive and run the `sidsPS5` file inside. You need a graphical desktop with X11 or XWayland, glibc, ICU and Tk 8.6. On Debian 12, install Tk with `sudo apt install tk8.6`. The .NET runtime is included.
 2. Connect the PS5 and the PC to the same network.
 3. Open the app, select **Connect to the PS5** and then **Search the network**, or type the console's IP address. You will find it on the PS5, in Settings > System > System Software > Console Information.
 4. **Home** now shows what needs your attention.
@@ -25,6 +27,18 @@ The first time, Windows may warn you that the publisher is unknown, because the 
 
 No console at hand? Select **View with sample data**. Nothing is sent in that mode.
 
+## Install a homebrew ZIP
+
+Choose **Tools → Install ZIP…** and select one archive. For ORION Media Center, you can also select ORION directly in the catalog after checking for updates. Confirm the destination before sending. With ShadowMount+ running, the app should appear on the PS5 home screen.
+
+The ZIP must contain a single folder app with an ID in the form `PPSA12345`, `eboot.bin` and `sce_sys/param.json`. The app files can also be at the root of the ZIP. The limit is 20,000 entries and 2 GiB unpacked. The installer checks free space on the console when the FTP server reports it.
+
+Updating replaces matching files and leaves other files alone. **Restore previous ZIP** reinstalls the previous catalog download if available. It cannot undo changes to settings or remove files added by a newer version.
+
+## Manage more than one PS5
+
+Use **My PS5 → Save profile…** to name a connection. Select a saved profile and connect to scan that console. **Home** offers a single confirmation for multiple available updates. Review the list, including any warnings, before you approve it. Each result goes into the history.
+
 ## Screens
 
 | Screen | What it is for |
@@ -32,7 +46,7 @@ No console at hand? Select **View with sample data**. Nothing is sent in that mo
 | **Home** | What is missing or out of date, with a button to fix it |
 | **Tools** | Every tool in the catalog: status, version, release notes and installation |
 | **My PS5** | What was found on the console, and the connection to it |
-| **Files** | Browse the console, send and download files or whole folders, create, rename, move and delete, and run an `.elf` or install a `.pkg` that is already there |
+| **Files** | Browse the console, send and download files or whole folders, create, rename, move and delete, run an `.elf` or install a `.pkg` or homebrew `.zip` that is already there |
 | **Send payload** | Send your own `.elf` or `.bin` and see what was sent before |
 | **Settings** | Language, firmware, update checks and report |
 
@@ -42,6 +56,7 @@ No console at hand? Select **View with sample data**. Nothing is sent in that mo
 
 - **Each payload goes to the right port.** `.elf` files go to 9021 or, if it is closed, to 9020. `.bin` files go to 9020, and only go to 9021 if they really are ELF files.
 - **Every file sent over FTP is checked.** Its size on the console is compared with the original.
+- **Interrupted FTP transfers** can resume once during the same operation on servers that support `REST`. A canceled transfer never resumes on its own.
 - **Nothing is replaced by surprise.** Before sending, the app warns you if something will be replaced. Renaming and moving never replace anything, and deleting shows how much is inside before you confirm.
 - **Payloads run until you restart the console.** Updating one sends the new version, but does not replace an older copy saved on the console, for example in Payload Manager. When the app finds one, it tells you where to update it.
 - **"Out of date" is only shown with proof.** When the installed version cannot be read, the app says so.
@@ -49,7 +64,7 @@ No console at hand? Select **View with sample data**. Nothing is sent in that mo
 
 ## Your data
 
-Everything stays on your PC, in the `userdata` folder next to the `.exe`: settings, history, last scan and downloaded files. If that folder cannot be written to, the app uses `%LOCALAPPDATA%\sidsPS5`.
+Settings, profiles, history, the last scan and downloads stay on your computer. Windows uses `userdata` beside the `.exe` or `%LOCALAPPDATA%\sidsPS5` if that folder is read-only. Linux uses `$XDG_DATA_HOME/sidsPS5`, normally `~/.local/share/sidsPS5`.
 
 The FTP password and the optional GitHub token are stored there unencrypted.
 
@@ -72,7 +87,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -NoTests   # the same, withou
 | `src\Views\` | One file per screen |
 | `tests\` | Automated tests, with a simulated PS5 |
 
-It is written in C# with WPF on .NET Framework 4.8, which ships with Windows, and uses no external libraries. Code comments are in Portuguese.
+Windows uses WPF on .NET Framework 4.8. The Linux desktop uses Tk 8.6 and the same C# core on .NET 10. Its catalog excludes Windows programs. To build both Linux archives with the .NET 10 SDK and Python 3, run `python3 linux/build.py`. From the extracted folder on a Linux desktop, run `./sidsPS5 --self-test` for a local smoke test with sample data.
 
 ## Contributing
 

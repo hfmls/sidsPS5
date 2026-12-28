@@ -36,6 +36,9 @@ namespace SidsPS5.Core
         static Catalog LoadCatalog()
         {
             var catalog = Json.Read<Catalog>(Store.Resource("catalog.json"));
+#if !NETFRAMEWORK
+            catalog.Tools.RemoveAll(tool => tool.IsPc);
+#endif
             foreach (var category in catalog.Categories) category.Name = Lang.T(category.Name);
             foreach (var tool in catalog.Tools)
             {
@@ -94,11 +97,57 @@ namespace SidsPS5.Core
 
         // ---- PS5 e PC -----------------------------------------------------------
 
+        public void SaveProfile(string name, ConsoleProfile target)
+        {
+            var profile = new ConsoleProfile { Name = name.Trim() };
+            if (profile.Name == "") throw new Ps5Exception(T("Escreve um nome."));
+            target.CopyTo(profile);
+            if (Host == target.Ps5Ip) profile.Ps5Firmware = Store.Config.Ps5Firmware;
+            Store.UpdateConfig(c =>
+            {
+                if (c.Profiles.Any(p => string.Equals(p.Name, profile.Name, StringComparison.OrdinalIgnoreCase)))
+                    throw new Ps5Exception(T("Já existe um perfil com esse nome."));
+                c.Profiles.Add(profile);
+            });
+        }
+
+        public void ForgetProfile(ConsoleProfile profile) => Store.UpdateConfig(c => c.Profiles.Remove(profile));
+
+        /// <summary>A ligação anterior só é substituída se a nova funcionar ou já receber payloads.</summary>
+        public void SwitchTo(ConsoleProfile target, Report report)
+        {
+            var previous = new ConsoleProfile();
+            Store.Config.CopyTo(previous);
+            var another = previous.Ps5Ip != "" && previous.Ps5Ip != target.Ps5Ip;
+            if (Demo) StopDemo();
+            try
+            {
+                Store.UpdateConfig(c =>
+                {
+                    target.CopyTo(c);
+                    if (!another && previous.Ps5Ip == target.Ps5Ip) c.Ps5Firmware = previous.Ps5Firmware;
+                });
+                ScanPs5(report);
+            }
+            catch (NoFtpException)
+            {
+                if (another) { Store.SaveScan(null); lock (Store.Lock) _sent.Clear(); }
+                throw;
+            }
+            catch
+            {
+                Store.UpdateConfig(c => previous.CopyTo(c));
+                throw;
+            }
+        }
+
+#if NETFRAMEWORK
         public void ScanPc()
         {
             var found = PcPrograms.Find(Catalog.Tools);
             Store.UpdateState(s => { s.PcMatches = found; s.PcScanAt = Store.Now(); });
         }
+#endif
 
         /// <summary>Analisa a consola configurada (só leitura). Se a porta mudou, encontra-a sozinha.</summary>
         public void ScanPs5(Report report)

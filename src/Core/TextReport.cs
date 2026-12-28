@@ -67,7 +67,7 @@ namespace SidsPS5.Core
 
         static void AddTools(StringBuilder text, string title, IEnumerable<ToolState> tools) =>
             AddTable(text, title, new[] { T("Ferramenta"), T("Tens"), T("Última"), T("Estado"), T("Onde") },
-                tools.Select(t => new[] { t.Tool.Name, t.Version, t.Latest?.Tag, Ui.StatusText(t), t.Source }));
+                tools.Select(t => new[] { t.Tool.Name, t.Version, t.Latest?.Tag, Status.StatusText(t), t.Source }));
 
         /// <summary>Uma tabela sem linhas não aparece.</summary>
         static void AddTable(StringBuilder text, string title, string[] headers, IEnumerable<string[]> rows)

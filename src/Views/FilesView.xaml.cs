@@ -337,8 +337,9 @@ namespace SidsPS5.Views
             public string Label => IsFolder ? T("Pasta {0}", Name) : $"{Name}, {Size}";
             public string DownloadLabel => T("Descarregar {0}", Name);
             /// <summary>O que a consola sabe fazer com este ficheiro; null se nada.</summary>
-            public string RunLabel => Is(".elf") ? T("Correr na PS5…") : Is(".pkg") ? T("Instalar na PS5…") : null;
+            public string RunLabel => Is(".elf") ? T("Correr na PS5…") : IsPackage || IsZip ? T("Instalar na PS5…") : null;
             public bool IsPackage => Is(".pkg");
+            public bool IsZip => Is(".zip");
             public override string ToString() => Name;
 
             bool Is(string extension) => !IsFolder && Name.EndsWith(extension, StringComparison.OrdinalIgnoreCase);

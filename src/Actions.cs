@@ -53,7 +53,12 @@ namespace SidsPS5
             var (question, action) = asset != null || !t.Installed ? (T("Instalar {0}?", name), T("Instalar"))
                 : t.Status == ToolStatus.Current ? (T("Reinstalar {0}?", name), T("Reinstalar")) : (T("Atualizar {0}?", name), T("Atualizar"));
             if (!await shell.Confirm(question, plan.Summary, action, plan.Details)) return;
+            await RunPlan(shell, plan);
+        }
 
+        public static async Task RunPlan(Shell shell, InstallPlan plan)
+        {
+            var name = plan.Tool?.Name ?? plan.Asset.Name;
             InstallResult result = null;
             var updated = true;
             if (!await shell.Run(T("A instalar {0}…", name), report =>

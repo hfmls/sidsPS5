@@ -13,6 +13,27 @@ namespace SidsPS5.Tests
     {
         static readonly Tool Kstuff = new Tool { Id = "kstuff-ng" };
 
+        public void ZipUpdateKeepsThePreviousDownload()
+        {
+            var store = new Store(Program.TempFolder);
+            var tool = new Session(store).Overview.Find("orion").Tool;
+            using (var server = new FileServer(InstallerTests.AppZip()))
+            {
+                var asset = new Asset { Name = "PPSA99062.zip", Url = server.Url };
+                var path = Downloads.Get(store, tool, new Release { Tag = "v1", Assets = { asset } }, asset, null);
+                Check.Equal(null, Downloads.PreviousZip(store, tool));
+                var first = Convert.ToBase64String(File.ReadAllBytes(path));
+                Downloads.Get(store, tool, new Release { Tag = "v2", Assets = { asset } }, asset, null);
+                Check.Equal(first, Convert.ToBase64String(File.ReadAllBytes(Downloads.PreviousZip(store, tool))));
+                using (var bad = new FileServer("x"))
+                {
+                    asset.Url = bad.Url;
+                    Check.Fails("ZIP", () => Downloads.Get(store, tool, new Release { Tag = "v3", Assets = { asset } }, asset, null));
+                    Check.Equal(path, Downloads.Find(store, tool, new Release { Tag = "v2" }, asset));
+                }
+            }
+        }
+
         public void DownloadsOnceForEachVersion()
         {
             var store = new Store(Program.TempFolder);
@@ -131,7 +152,9 @@ namespace SidsPS5.Tests
             public int Requests { get; private set; }
             public string Url => $"http://{_listener.LocalEndpoint}/ficheiro";
 
-            public FileServer(string content, int? announced = null)
+            public FileServer(string content, int? announced = null) : this(Encoding.ASCII.GetBytes(content), announced) { }
+
+            public FileServer(byte[] content, int? announced = null)
             {
                 _listener.Start();
                 Task.Run(() =>
@@ -141,15 +164,16 @@ namespace SidsPS5.Tests
                 });
             }
 
-            void Answer(string content, int length)
+            void Answer(byte[] content, int length)
             {
                 using (var client = _listener.AcceptTcpClient())
                 using (var reader = new StreamReader(client.GetStream()))
                 {
                     while (!string.IsNullOrEmpty(reader.ReadLine())) { }
                     Requests++;
-                    var bytes = Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{content}");
+                    var bytes = Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n");
                     client.GetStream().Write(bytes, 0, bytes.Length);
+                    client.GetStream().Write(content, 0, content.Length);
                 }
             }
 

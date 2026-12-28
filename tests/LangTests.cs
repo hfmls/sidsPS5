@@ -65,13 +65,16 @@ namespace SidsPS5.Tests
                 .Select(m => System.Net.WebUtility.HtmlDecode(m.Groups[1].Value + m.Groups[2].Value));
             var catalog = Json.Read<Catalog>(Store.Resource("catalog.json"));
             var firmware = catalog.Tools.Select(t => t.Fw).Where(f => f != null && Regex.IsMatch(f, @"\p{L}{3}"));
-            return code.Concat(xaml).Concat(firmware).Concat(catalog.Categories.Select(c => c.Name)).Concat(catalog.Tools.SelectMany(t => new[] { t.Desc, t.Install, t.Notes, t.VersionNote }))
+            var linux = Path.Combine(Path.GetDirectoryName(SourceFolder()), "linux");
+            var desktop = Regex.Matches(File.ReadAllText(Path.Combine(linux, "Desktop.tcl")), @"\[tr \{([^}]+)\}\]").Cast<Match>().Select(m => m.Groups[1].Value);
+            return code.Concat(xaml).Concat(desktop).Concat(firmware).Concat(catalog.Categories.Select(c => c.Name)).Concat(catalog.Tools.SelectMany(t => new[] { t.Desc, t.Install, t.Notes, t.VersionNote }))
                 .Where(t => !string.IsNullOrEmpty(t)).Distinct().ToList();
         }
 
         static string Placeholders(string text) => string.Join(" ", Regex.Matches(text, @"\{\d+[^}]*\}").Cast<Match>().Select(m => m.Value).OrderBy(p => p).Distinct());
 
-        static IEnumerable<string> Sources(string pattern) => Directory.GetFiles(SourceFolder(), pattern, SearchOption.AllDirectories);
+        static IEnumerable<string> Sources(string pattern) => Directory.GetFiles(SourceFolder(), pattern, SearchOption.AllDirectories)
+            .Concat(Directory.GetFiles(Path.Combine(Path.GetDirectoryName(SourceFolder()), "linux"), pattern));
 
         static string SourceFolder([CallerFilePath] string here = null)
         {

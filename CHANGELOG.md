@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.3 (2026-12-28)
+
+- Added a graphical Linux edition for x64 and ARM64, alongside the Windows executable.
+- Added ORION Media Center to the catalog. Install a supported homebrew ZIP directly from Tools, from the catalog or from Files.
+- Check the app ID, destination, archive paths and available space before uploading. The console space check requires FTP support.
+- Restore the previous catalog ZIP when available. Other files in the app folder are kept.
+- Save named console profiles and review multiple updates in one confirmation.
+- Resume interrupted FTP transfers once when the server supports it.
+
 ## 0.0.2 (2026-12-28)
 
 - sidsPS5 is now open source, under the GNU General Public License v3.0. Ideas, bug reports and pull requests are welcome.

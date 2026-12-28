@@ -22,6 +22,10 @@ namespace SidsPS5.Core
         public int Port { get; set; }
         /// <summary>Pacotes: o caminho do ficheiro na consola.</summary>
         public string RemotePath { get; set; }
+        /// <summary>App em pasta. LocalZip só é preenchido quando o ZIP vem do gestor de ficheiros.</summary>
+        public string ZipId { get; set; }
+        public string LocalZip { get; set; }
+        public bool ExistingFolder { get; set; }
         /// <summary>Pacotes: outras versões da mesma ferramenta que já estão na consola. Saem quando a nova lá estiver inteira.</summary>
         public List<string> Replaces { get; } = new List<string>();
         /// <summary>PKG: o ShadowMount+ está ativo e instala-o sozinho.</summary>
@@ -72,10 +76,16 @@ namespace SidsPS5.Core
                 warning = T("Fica a correr até reiniciares a consola.") + FirmwareWarning(tool, session.Overview.Firmware) + (state.OldCopy != null ? "\n\n" + state.Note : "");
                 destination = T("Destino: porta {0} ({1})", plan.Port, Ports.Name(plan.Port));
             }
+            else if (tool.InstallKind == InstallKind.HomebrewZip)
+            {
+                if (!asset.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) throw HomebrewZip.Invalid();
+                warning = PrepareZip(session, plan, tool.ZipTitleId);
+                destination = T("Destino: {0}, por FTP (porta {1})", plan.RemotePath, plan.Port);
+            }
             else
             {
-                if (!Regex.IsMatch(asset.Name, @"\.(pkg|exfat|zip)$", RegexOptions.IgnoreCase))
-                    throw new Ps5Exception(T("{0} não é um pacote: para a PS5 só seguem ficheiros .pkg, .exfat ou .zip.", asset.Name));
+                if (!asset.Name.EndsWith(tool.InstallKind == InstallKind.Pkg ? ".pkg" : ".exfat", StringComparison.OrdinalIgnoreCase))
+                    throw new Ps5Exception(T("{0} não é um pacote válido para esta ferramenta.", asset.Name));
                 plan.Port = session.FindFtpPort();
                 var isPkg = tool.InstallKind == InstallKind.Pkg;
                 plan.Automatic = isPkg && ShadowMountInstallsPackages(plan.Host);
@@ -91,6 +101,47 @@ namespace SidsPS5.Core
             plan.Summary = $"{source} {warning}".TrimEnd();
             plan.Details = string.Join("\n", T("Ficheiro: {0}", asset.Name), T("Versão: {0}", VersionOf(release)), destination);
             return plan;
+        }
+
+        /// <summary>null para um ZIP comum. O gestor de ficheiros ainda pode enviá-lo sem o extrair.</summary>
+        public static InstallPlan PlanZip(Session session, string path, string name, string expected = null)
+        {
+            session.RequireReal();
+            var app = HomebrewZip.Inspect(path);
+            if (expected != null && app?.Tid != expected) throw HomebrewZip.Invalid();
+            if (app == null) return null;
+            var plan = new InstallPlan { Host = session.Host, LocalZip = path, Asset = new Asset { Name = name } };
+            plan.Summary = T("O ficheiro já está no PC e vai ser enviado para a tua PS5 ({0}).", plan.Host) + " " + PrepareZip(session, plan, app.Tid);
+            plan.Details = T("Ficheiro: {0}", name) + "\n" + T("Destino: {0}, por FTP (porta {1})", plan.RemotePath, plan.Port);
+            if (app.Version != null && Regex.IsMatch(app.Version, @"\A[0-9A-Za-z._-]{1,40}\z"))
+                plan.Summary += "\n\n" + T("Versão: {0}", app.Version);
+            return plan;
+        }
+
+        static string PrepareZip(Session session, InstallPlan plan, string tid)
+        {
+            if (!Regex.IsMatch(tid, @"\APPSA[0-9]{5}\z")) throw HomebrewZip.Invalid();
+            plan.ZipId = tid;
+            plan.Port = session.FindFtpPort();
+            plan.RemotePath = RemotePath.Join(HomebrewFolder, tid);
+            using (var ftp = OpenFtp(session, plan)) plan.ExistingFolder = CheckDestination(ftp, plan);
+            return T("O ZIP vai ser extraído para {0}.", plan.RemotePath) + (plan.ExistingFolder
+                ? "\n\n" + T("Fecha a app na PS5. Os ficheiros com o mesmo nome vão ser substituídos. Os outros ficam como estão.") : "");
+        }
+
+        // Nunca remover imagens ou criar uma segunda cópia do mesmo título noutro disco.
+        static bool CheckDestination(FtpClient ftp, InstallPlan plan)
+        {
+            var existing = false;
+            foreach (var folder in Scanner.HomebrewFolders)
+                foreach (var item in ftp.ListOrEmpty(folder))
+                {
+                    var path = RemotePath.Join(folder, item.Name);
+                    if (item.IsFolder && path == plan.RemotePath) { existing = true; continue; }
+                    if (Regex.IsMatch(item.Name, "^" + plan.ZipId + @"(\.(ffpkg|ffpfsc|exfat)|-.*\.zip-app)?$", RegexOptions.IgnoreCase))
+                        throw new Ps5Exception(T("Já existe uma cópia em {0}. Move-a para fora da pasta homebrew antes de instalar.", path));
+                }
+            return existing;
         }
 
         /// <summary>Vazio quando se sabe que a ferramenta serve para o firmware desta consola.</summary>
@@ -131,19 +182,21 @@ namespace SidsPS5.Core
         public static InstallResult Run(Session session, InstallPlan plan, Report report)
         {
             session.RequireReal();
-            var isPayload = plan.Tool.InstallKind == InstallKind.Payload;
+            if (plan.Host != session.Host) throw new Ps5Exception(T("Entretanto mudaste de PS5. Abre a pasta outra vez."));
+            var isPayload = plan.Tool?.InstallKind == InstallKind.Payload;
             var entry = new HistoryEntry
             {
-                Label = $"{plan.Tool.Name} {VersionOf(plan.Release)}".Trim(),
+                Label = plan.LocalZip != null ? plan.Asset.Name : $"{plan.Tool.Name} {VersionOf(plan.Release)}".Trim(),
                 Target = isPayload ? $"{plan.Host}:{plan.Port}" : $"{plan.Host} (FTP)",
             };
             return Record(session, entry, () =>
             {
-                var path = Downloads.Get(session.Store, plan.Tool, plan.Release, plan.Asset,
+                var path = plan.LocalZip ?? Downloads.Get(session.Store, plan.Tool, plan.Release, plan.Asset,
                     (done, total) => report(Percent(0, 55, done, total), T("A descarregar {0}…", plan.Tool.Name)));
-                var result = isPayload ? SendPayload(plan, path, entry, report) : InstallPackage(session, plan, path, report);
+                var result = isPayload ? SendPayload(plan, path, entry, report)
+                    : plan.ZipId != null ? InstallZip(session, plan, path, report) : InstallPackage(session, plan, path, report);
                 if (isPayload) session.MarkSent(plan.Tool);
-                if (result.Confirmed) session.Store.UpdateState(s => s.SeenVersions[plan.Tool.Id] = plan.Release.Tag);
+                if (result.Confirmed && plan.Tool != null) session.Store.UpdateState(s => s.SeenVersions[plan.Tool.Id] = plan.Release.Tag);
                 return result;
             });
         }
@@ -163,6 +216,36 @@ namespace SidsPS5.Core
             };
         }
 
+        static InstallResult InstallZip(Session session, InstallPlan plan, string path, Report report)
+        {
+            using (var temp = new ZipWorkspace())
+            {
+                var folder = HomebrewZip.Extract(path, plan.ZipId, temp.Folder, report);
+                using (var ftp = OpenFtp(session, plan))
+                {
+                    if (CheckDestination(ftp, plan) && !plan.ExistingFolder)
+                        throw new Ps5Exception(T("Já existe «{0}» em {1}.", plan.ZipId, HomebrewFolder));
+                    ftp.EnsureFolder(HomebrewFolder);
+                    var upload = RemoteFiles.PlanUpload(ftp, new[] { folder }, HomebrewFolder, p => report(65, T("A ver {0}…", p)));
+                    if (!plan.ExistingFolder && !upload.Folders.Contains(plan.RemotePath))
+                        throw new Ps5Exception(T("Já existe «{0}» em {1}.", plan.ZipId, HomebrewFolder));
+                    // A versão só fica visível ao scanner quando a app já chegou inteira.
+                    int Order(Transfer f) => f.Remote == plan.RemotePath + "/sce_sys/param.json" ? 2 : f.Remote == plan.RemotePath + "/eboot.bin" ? 1 : 0;
+                    upload.Files.Sort((a, b) => Order(a).CompareTo(Order(b)));
+                    RequireSpace(ftp, HomebrewFolder, upload.RequiredSpace());
+                    var total = upload.Bytes;
+                    RemoteFiles.Upload(ftp, upload, (i, done) => report(Percent(65, 98, done, total),
+                        T("A enviar {0}… ({1} de {2})", RemotePath.Name(upload.Files[i].Remote), i + 1, upload.Files.Count)));
+                }
+            }
+            return new InstallResult
+            {
+                Confirmed = true,
+                Message = T("{0} copiado para a PS5.", plan.Tool?.Name ?? plan.ZipId),
+                NextStep = T("Aguarda uns segundos. Se a app não aparecer no menu da PS5, volta a correr o ShadowMount+."),
+            };
+        }
+
         static InstallResult InstallPackage(Session session, InstallPlan plan, string path, Report report)
         {
             var tool = plan.Tool;
@@ -174,6 +257,12 @@ namespace SidsPS5.Core
             return new InstallResult { Confirmed = true, Message = T("{0} copiado para a PS5.", tool.Name), NextStep = next };
         }
 
+        static void RequireSpace(FtpClient ftp, string folder, long required)
+        {
+            if (ftp.FreeBytes(folder) is long free && required > free)
+                throw new Ps5Exception(T("O disco {0} não tem espaço suficiente: são precisos {1} e só há {2} livres.", folder, required + " B", free + " B"));
+        }
+
         /// <summary>Envia o pacote e apaga as versões que ele substitui. Devolve as que a consola não deixou apagar.</summary>
         static List<string> Upload(Session session, InstallPlan plan, string path, Report report)
         {
@@ -183,7 +272,8 @@ namespace SidsPS5.Core
                 // O nome de um PKG traz a versão. Nos outros pacotes, o mesmo nome e tamanho não provam que é o mesmo ficheiro.
                 if (plan.Tool.InstallKind == InstallKind.Pkg && ftp.Size(plan.RemotePath) == new FileInfo(path).Length) return left;
                 ftp.EnsureFolder(plan.RemotePath.Substring(0, plan.RemotePath.LastIndexOf('/')));
-                ftp.Upload(path, plan.RemotePath, (done, total) => report(Percent(56, 90, done, total), T("A enviar {0} para a PS5…", plan.Tool.Name)));
+                RequireSpace(ftp, RemotePath.Parent(plan.RemotePath), new FileInfo(path).Length);
+                ftp.Upload(path, plan.RemotePath, (done, total) => report(Percent(56, 90, done, total), T("A enviar {0} para a PS5…", plan.Tool.Name)), resume: true);
                 foreach (var old in plan.Replaces)
                     try { ftp.Delete(old); }
                     catch (Ps5Exception) { left.Add(old); }
