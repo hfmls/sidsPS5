@@ -1,0 +1,36 @@
+{
+  "demo": true,
+  "host": "192.168.1.50",
+  "port": 2121,
+  "firmware_auto": "12.00",
+  "services_open": [2121, 8084, 9021, 10101],
+  "apps": [
+    { "tid": "PLDM00001", "name": "Payload Manager" },
+    { "tid": "PPSA99764", "name": "Porpoise", "version": "01.002.000" },
+    { "tid": "PPSA99000", "name": "ProsperoStore", "version": "01.000.120" },
+    { "tid": "PPSA92000", "name": "RecompStore", "version": "03.000.000" },
+    { "tid": "PPSA00001", "name": "Sample Game", "version": "01.004.000" },
+    { "tid": "PPSA01650", "name": "YouTube", "version": "01.000.030" }
+  ],
+  "homebrew": [
+    { "name": "PPSA99000", "location": "/data/homebrew", "tid": "PPSA99000", "app_name": "ProsperoStore", "version": "01.000.120" }
+  ],
+  "homebrew_files": [
+    { "name": "BlackBox-2.0.0.exfat", "location": "/data/homebrew", "size": 201326592 },
+    { "name": "PS5_ITEM00001_v1.14.pkg", "location": "/data/homebrew", "size": 62849024 }
+  ],
+  "version_hints": { "ps5-payload-manager": "0.6.6" },
+  "version_hint_paths": { "ps5-payload-manager": "http://192.168.1.50:8084/" },
+  "nexhen": {
+    "present": true, "version_hint": "1.2.0", "config_file": "/data/nexHEN/config.ini",
+    "config": { "FTP": "1", "toolbox_auto_start": "1", "klog": "0" },
+    "plugins": ["overlay.prx"], "payloads": ["kstuff.elf"], "files": ["config.ini"]
+  },
+  "autoloader": { "present": true, "files": ["autoload.txt", "kstuff.elf"] },
+  "data": {
+    "payload_files": [
+      { "name": "kstuff.elf", "path": "/data/nexHEN/payloads/kstuff.elf", "size": 512000 },
+      { "name": "elfldr_v0.27.elf", "path": "/data/elfldr_v0.27.elf", "size": 98304 }
+    ]
+  }
+}

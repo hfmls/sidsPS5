@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using static SidsPS5.Core.Lang;
+
+namespace SidsPS5.Core
+{
+    /// <summary>
+    /// Ponto de entrada da lógica. Os métodos são síncronos e podem demorar: a interface corre-os
+    /// fora da sua thread, um de cada vez, e lê apenas a fotografia em <see cref="Overview"/>.
+    /// </summary>
+    class Session
+    {
+        public Store Store { get; }
+        public Catalog Catalog { get; }
+        public Overview Overview { get; private set; }
+        /// <summary>Consola fictícia, só em memória: nada é enviado nem guardado.</summary>
+        public bool Demo { get; private set; }
+
+        readonly HashSet<string> _sent = new HashSet<string>();
+        Scan _demoScan;
+
+        public Session(string dataFolder) : this(new Store(dataFolder)) { }
+
+        public Session(Store store)
+        {
+            Store = store;
+            Lang.Use(Store.Config.Language);
+            Catalog = LoadCatalog();
+            Refresh();
+        }
+
+        public string Host => Store.Config.Ps5Ip;
+
+        static Catalog LoadCatalog()
+        {
+            var catalog = Json.Read<Catalog>(Store.Resource("catalog.json"));
+            foreach (var category in catalog.Categories) category.Name = Lang.T(category.Name);
+            foreach (var tool in catalog.Tools)
+            {
+                tool.Desc = Lang.T(tool.Desc);
+                tool.Install = Lang.T(tool.Install);
+                tool.Notes = Lang.T(tool.Notes);
+                tool.VersionNote = Lang.T(tool.VersionNote);
+                tool.Fw = Lang.T(tool.Fw);
+            }
+            return catalog;
+        }
+
+        /// <summary>Recalcula o estado de tudo. Chamar depois de cada ação, de qualquer thread.</summary>
+        public void Refresh() { lock (Store.Lock) Overview = Read(); }
+
+        Overview Read()
+        {
+            var scan = Demo ? _demoScan : Store.LastScan;
+            var names = Catalog.Categories.ToDictionary(c => c.Id, c => c.Name);
+            var tools = Catalog.Tools.Select(tool =>
+            {
+                var release = Store.Release(tool);
+                var asset = Releases.PickAsset(tool, release);
+                var state = Status.Evaluate(tool, release, scan, Store.State, Downloads.Find(Store, tool, release, asset));
+                state.CategoryName = names[tool.Category];
+                state.Sent = !Demo && _sent.Contains(tool.Id) && state.Status != ToolStatus.Installed && state.Status != ToolStatus.Current;
+                return state;
+            }).ToList();
+            var firmware = Versions.NormalizeFirmware(Demo ? null : Store.Config.Ps5Firmware) ?? Versions.NormalizeFirmware(scan?.FirmwareAuto);
+            return new Overview(tools, scan, firmware, Store.Releases.CheckedAt, Enumerable.Reverse(Store.State.SendHistory).ToList());
+        }
+
+        // ---- versões ----------------------------------------------------------
+
+        /// <summary>Uma data no futuro é de quando o relógio do PC estava errado: também está na hora.</summary>
+        public bool CheckIsDue =>
+            !DateTime.TryParse(Store.Releases.CheckedAt, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var last)
+            || last > DateTime.UtcNow || (DateTime.UtcNow - last).TotalHours > Math.Max(1, Store.Config.CheckHours);
+
+        public int CheckReleases(bool force, Report report)
+        {
+            var result = Releases.CheckAll(Catalog, Store, force, report);
+            // Na primeira vez que se vê uma ferramenta não há «novidade»: só se regista a versão.
+            Store.UpdateState(s =>
+            {
+                foreach (var tool in Catalog.Tools)
+                    if (!s.SeenVersions.ContainsKey(tool.Id) && Store.Release(tool) is Release r && r.Available && !r.IsCommit) s.SeenVersions[tool.Id] = r.Tag;
+            });
+            return result;
+        }
+
+        public void MarkSeen(IEnumerable<ToolState> tools) => Store.UpdateState(s =>
+        {
+            foreach (var t in tools.Where(t => t.Latest?.Available == true)) s.SeenVersions[t.Tool.Id] = t.Latest.Tag;
+        });
+
+        // ---- PS5 e PC -----------------------------------------------------------
+
+        public void ScanPc()
+        {
+            var found = PcPrograms.Find(Catalog.Tools);
+            Store.UpdateState(s => { s.PcMatches = found; s.PcScanAt = Store.Now(); });
+        }
+
+        /// <summary>Analisa a consola configurada (só leitura). Se a porta mudou, encontra-a sozinha.</summary>
+        public void ScanPs5(Report report)
+        {
+            ReadPs5(report);
+            lock (Store.Lock) _sent.Clear();
+        }
+
+        void ReadPs5(Report report)
+        {
+            RequireReal();
+            report(2, T("A procurar o FTP da PS5…"));
+            var port = FindFtpPort();
+            Store.SaveScan(Scanner.Run(Host, port, Store.Config.Ps5User, Store.Config.Ps5Pass, Catalog.Tools, report));
+            if (port != Store.Config.Ps5FtpPort) Store.UpdateConfig(c => c.Ps5FtpPort = port);
+        }
+
+        /// <summary>Volta a ler a consola depois de uma alteração. false: não chegou ao fim, e o que se mostra é a análise anterior.</summary>
+        public bool RescanAfterChange(Report report)
+        {
+            if (Demo || Store.LastScan == null) return true;
+            try { ReadPs5((_, message) => report(99, T("A atualizar o estado…"))); return true; }
+            // O envio já está feito: nem cancelar nem falhar esta leitura pode parecer que foi ele que não se fez.
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>Um payload corre em memória: até à próxima análise, conta como tratado.</summary>
+        public void MarkSent(Tool tool) { lock (Store.Lock) _sent.Add(tool.Id); }
+
+        /// <summary>A porta configurada ou, se o enabler mudou, outra porta de FTP conhecida.</summary>
+        public int FindFtpPort()
+        {
+            var known = new[] { Store.Config.Ps5FtpPort }.Concat(Ports.Ftp).Where(p => p > 0).Distinct().ToList();
+            var open = Network.OpenPorts(Host, known.Concat(Ports.Payload));
+            if (known.Any(open.Contains)) return known.First(open.Contains);
+            if (open.Count > 0)
+                throw new NoFtpException(T("A PS5 em {0} já recebe payloads, mas ainda não tem FTP. Instala o nexHEN, em «Ferramentas», e tenta de novo.", Host));
+            throw new Ps5Exception(T("Não encontrei FTP aberto em {0}. Confirma que a PS5 está ligada, na mesma rede, e que o nexHEN, o ftpsrv ou o etaHEN está ativo.", Host));
+        }
+
+        public FtpClient OpenFtp()
+        {
+            RequireReal();
+            return new FtpClient(Host, FindFtpPort(), Store.Config.Ps5User, Store.Config.Ps5Pass);
+        }
+
+        /// <summary>Todas as ações sobre a consola passam por aqui primeiro.</summary>
+        public void RequireReal()
+        {
+            if (Demo) throw new Ps5Exception(T("Estás na demonstração: nada é enviado para uma consola. Sai da demonstração para usar a tua PS5."));
+            if (string.IsNullOrWhiteSpace(Host)) throw new Ps5Exception(T("Liga primeiro a tua PS5, no ecrã «A minha PS5»."));
+        }
+
+        public void StartDemo()
+        {
+            _demoScan = Json.Read<Scan>(Store.Resource("demo-scan.json"));
+            _demoScan.ScannedAt = Store.Now();
+            Demo = true;
+            Refresh();
+        }
+
+        public void StopDemo() { Demo = false; _demoScan = null; Refresh(); }
+    }
+}

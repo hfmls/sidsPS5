@@ -1,0 +1,12 @@
+<Project>
+  <!-- Ficheiros intermédios fora da pasta do projeto: numa pasta sincronizada, a sincronização bloqueia-os a meio da compilação. -->
+  <PropertyGroup>
+    <BuildBase Condition="'$(BuildBase)' == ''">$(LOCALAPPDATA)\sidsPS5-build</BuildBase>
+    <BuildRoot>$(BuildBase)\$(MSBuildProjectName)\</BuildRoot>
+    <BaseIntermediateOutputPath>$(BuildRoot)obj\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(BuildRoot)bin\</BaseOutputPath>
+    <LangVersion>latest</LangVersion>
+    <TargetFramework>net48</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

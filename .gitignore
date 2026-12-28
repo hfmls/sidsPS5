@@ -1,0 +1,7 @@
+# Compilação e dados pessoais
+dist/
+userdata/
+bin/
+obj/
+.vs/
+*.user

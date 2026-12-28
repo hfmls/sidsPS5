@@ -1,0 +1,109 @@
+<UserControl x:Class="SidsPS5.Views.SettingsView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:SidsPS5">
+    <UserControl.Resources>
+        <Style x:Key="Row" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,11" />
+        </Style>
+        <Style x:Key="Side" TargetType="StackPanel">
+            <Setter Property="DockPanel.Dock" Value="Right" />
+            <Setter Property="Orientation" Value="Horizontal" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="24,0,0,0" />
+        </Style>
+        <Style x:Key="Note" TargetType="TextBlock" BasedOn="{StaticResource Small}">
+            <Setter Property="Margin" Value="0,2,0,0" />
+            <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer>
+        <Grid Margin="32,26">
+            <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="820" /></Grid.ColumnDefinitions>
+            <StackPanel>
+            <TextBlock Text="{local:T 'Definições'}" Style="{StaticResource Title}" Margin="0,0,0,22" />
+
+            <TextBlock Text="{local:T 'Preferências'}" Style="{StaticResource Heading}" />
+            <Border Style="{StaticResource Card}" Padding="20,8">
+                <StackPanel>
+                    <DockPanel Style="{StaticResource Row}">
+                        <StackPanel Style="{StaticResource Side}">
+                            <ComboBox x:Name="Languages" MinWidth="180" SelectedValuePath="Code" TextSearch.TextPath="Name" SelectionChanged="OnLanguage" AutomationProperties.Name="{local:T 'Idioma'}"
+                                      IsEnabled="{Binding Idle, RelativeSource={RelativeSource AncestorType=local:Shell}}">
+                                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                        <TextBlock Text="{local:T 'Idioma'}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <DockPanel Style="{StaticResource Row}">
+                        <StackPanel Style="{StaticResource Side}">
+                            <TextBox x:Name="Firmware" MinWidth="150" MaxLength="5" AutomationProperties.Name="{local:T 'Firmware da PS5'}" AutomationProperties.HelpText="{Binding Text, ElementName=FirmwareNote}" LostFocus="OnFieldLeft" KeyDown="OnFieldKey" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{local:T 'Firmware da PS5'}" />
+                            <TextBlock x:Name="FirmwareNote" Style="{StaticResource Note}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Style="{StaticResource Row}">
+                        <StackPanel Style="{StaticResource Side}">
+                            <TextBox x:Name="Hours" Width="64" MaxLength="3" AutomationProperties.Name="{local:T 'Horas entre verificações'}" AutomationProperties.HelpText="{Binding Text, ElementName=HoursNote}" LostFocus="OnFieldLeft" KeyDown="OnFieldKey" />
+                            <TextBlock x:Name="HoursUnit" Style="{StaticResource Quiet}" VerticalAlignment="Center" MinWidth="76" Margin="10,0,0,0" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{local:T 'Intervalo entre verificações de novas versões'}" />
+                            <TextBlock x:Name="HoursNote" Style="{StaticResource Note}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Style="{StaticResource Row}">
+                        <StackPanel Style="{StaticResource Side}">
+                            <PasswordBox x:Name="Token" Width="150" AutomationProperties.Name="{local:T 'Token do GitHub'}" AutomationProperties.HelpText="{Binding Text, ElementName=TokenNote}" LostFocus="OnFieldLeft" KeyDown="OnFieldKey" />
+                            <Button x:Name="RemoveToken" Content="{local:T 'Remover'}" AutomationProperties.Name="{local:T 'Remover o token do GitHub'}" Click="OnRemoveToken" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{local:T 'Token do GitHub'}" />
+                            <TextBlock x:Name="TokenNote" Style="{StaticResource Note}" />
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="{local:T 'Dados e ajuda'}" Style="{StaticResource Heading}" Margin="0,26,0,10" />
+            <Border Style="{StaticResource Card}" Padding="20,8">
+                <StackPanel>
+                    <DockPanel Style="{StaticResource Row}">
+                        <StackPanel Style="{StaticResource Side}" x:Name="ReportButtons">
+                            <Button Content="{local:T 'Copiar relatório'}" Click="OnCopyReport" />
+                            <Button Content="{local:T 'Guardar…'}" AutomationProperties.Name="{local:T 'Guardar o relatório'}" Margin="8,0,0,0" Click="OnSaveReport" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{local:T 'Relatório'}" />
+                            <TextBlock Text="{local:T 'Um resumo do que tens instalado, para guardar ou pedir ajuda.'}" Style="{StaticResource Note}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Style="{StaticResource Row}">
+                        <StackPanel Style="{StaticResource Side}">
+                            <Button x:Name="OpenDownloads" Content="{local:T 'Downloads'}" AutomationProperties.Name="{local:T 'Abrir a pasta de downloads'}" Click="OnOpenDownloads" />
+                            <Button x:Name="OpenData" Content="{local:T 'Dados'}" AutomationProperties.Name="{local:T 'Abrir a pasta de dados'}" Margin="8,0,0,0" Click="OnOpenData" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{local:T 'Pastas da app'}" />
+                            <TextBlock Text="{local:T 'O que descarregaste e o que a app guarda neste PC.'}" Style="{StaticResource Note}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel x:Name="DemoRow" Style="{StaticResource Row}">
+                        <StackPanel Style="{StaticResource Side}">
+                            <Button Content="{local:T 'Experimentar'}" Click="OnDemo" IsEnabled="{Binding Idle, RelativeSource={RelativeSource AncestorType=local:Shell}}" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{local:T 'Demonstração'}" />
+                            <TextBlock Text="{local:T 'Uma PS5 a fingir, para experimentar. Nada é enviado.'}" Style="{StaticResource Note}" />
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock x:Name="AppVersion" Style="{StaticResource Small}" Margin="0,22,0,0" />
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

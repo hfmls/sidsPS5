@@ -1,0 +1,82 @@
+<UserControl x:Class="SidsPS5.Views.SendView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:SidsPS5"
+             Background="Transparent" AllowDrop="True" PreviewDragOver="OnDragOver" PreviewDragLeave="OnDragLeave" PreviewDrop="OnDrop">
+    <Grid Margin="32,26,32,26">
+        <Grid Width="820" MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}" HorizontalAlignment="Left">
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition /></Grid.RowDefinitions>
+            <StackPanel>
+                <TextBlock Text="{local:T 'Enviar payload'}" Style="{StaticResource Title}" />
+                <TextBlock Text="{local:T 'Programas .elf ou .bin que correm na PS5 até a reiniciares. Os mais usados estão em «Ferramentas».'}" Style="{StaticResource Quiet}" Margin="0,4,0,0" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,22,0,6">
+                <RadioButton x:Name="FileMode" Content="{local:T 'Ficheiro do PC'}" Style="{StaticResource Chip}" GroupName="SendMode" IsChecked="True" />
+                <RadioButton x:Name="UriMode" Content="{local:T 'Endereço'}" Style="{StaticResource Chip}" GroupName="SendMode" />
+            </StackPanel>
+
+            <Border x:Name="Form" Grid.Row="2" Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel Visibility="{Binding IsChecked, ElementName=FileMode, Converter={StaticResource IfTrue}}" MinHeight="38">
+                        <Button x:Name="PickButton" DockPanel.Dock="Right" Content="{local:T 'Escolher ficheiro…'}" VerticalAlignment="Center" Margin="16,0,0,0" Click="OnPickFile" />
+                        <TextBlock Text="&#xE8A5;" Style="{StaticResource Icon}" FontSize="18" Width="30" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="FileName" Text="{local:T 'Arrasta para aqui um ficheiro .elf ou .bin'}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                            <TextBlock x:Name="FileFolder" Style="{StaticResource Small}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,2,0,0" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource IfAny}}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBox x:Name="Address" Tag="{local:T 'https://…/payload.elf ou file:/data/payload.elf'}" MinHeight="38" AutomationProperties.Name="{local:T 'Endereço do payload'}" KeyDown="OnAddressKey"
+                             Visibility="{Binding IsChecked, ElementName=UriMode, Converter={StaticResource IfTrue}}" />
+                    <Grid Margin="0,16,0,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Expander Header="{local:T 'Detalhes'}" VerticalAlignment="Top" Margin="0,3,16,0">
+                            <StackPanel>
+                                <WrapPanel Visibility="{Binding IsChecked, ElementName=FileMode, Converter={StaticResource IfTrue}}">
+                                    <RadioButton x:Name="PortAuto" Content="{local:T 'Automático'}" Style="{StaticResource Chip}" GroupName="SendPort" IsChecked="True" ToolTip="{local:T 'A app escolhe a porta pelo ficheiro e pelo que está aberto na PS5.'}" />
+                                    <RadioButton x:Name="PortElfldr" Style="{StaticResource Chip}" GroupName="SendPort">elfldr (9021)</RadioButton>
+                                    <RadioButton x:Name="PortLoader" Content="{local:T 'Loader do exploit (9020)'}" Style="{StaticResource Chip}" GroupName="SendPort" />
+                                </WrapPanel>
+                                <TextBlock Text="{local:T 'O pedido segue para o elfldr (9021), que vai buscar o ficheiro.'}" Style="{StaticResource Small}" Visibility="{Binding IsChecked, ElementName=UriMode, Converter={StaticResource IfTrue}}" />
+                            </StackPanel>
+                        </Expander>
+                        <Grid x:Name="SendGate" Grid.Column="1" VerticalAlignment="Top">
+                            <Button Content="{local:T 'Enviar'}" Style="{StaticResource Primary}" MinWidth="96" Click="OnSend"
+                                    IsEnabled="{Binding Idle, RelativeSource={RelativeSource AncestorType=local:Shell}}" />
+                        </Grid>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <DockPanel x:Name="HistoryBox" Grid.Row="3" Margin="0,26,0,0" VerticalAlignment="Top">
+                <TextBlock DockPanel.Dock="Top" Text="{local:T 'Últimos envios'}" Style="{StaticResource Heading}" />
+                <Border Style="{StaticResource Card}" Padding="20,8,10,8">
+                    <ListBox x:Name="History" AutomationProperties.Name="{local:T 'Últimos envios'}">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="FocusVisualStyle" Value="{StaticResource ListFocusRing}" />
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
+                                <!-- Só para ler: sem realce de seleção. -->
+                                <Setter Property="Template">
+                                    <Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border Background="Transparent" Padding="0,8,10,8"><ContentPresenter /></Border></ControlTemplate></Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel ToolTip="{Binding Detail}">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding When}" Style="{StaticResource Small}" VerticalAlignment="Top" Margin="16,1,0,0" />
+                                    <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}" FontSize="14" Width="26" VerticalAlignment="Top" Margin="0,3,0,0" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        <TextBlock Text="{Binding Problem}" Style="{StaticResource Small}" Margin="0,2,0,0" Visibility="{Binding Problem, Converter={StaticResource IfAny}}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+            </DockPanel>
+        </Grid>
+    </Grid>
+</UserControl>
